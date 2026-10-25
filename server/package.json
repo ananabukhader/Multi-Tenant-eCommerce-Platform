@@ -1,0 +1,25 @@
+{
+  "name": "souqly-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "reindex": "node scripts/reindex-products.js",
+    "seed:dev-accounts": "node scripts/seed-dev-accounts.js"
+  },
+  "dependencies": {
+    "@elastic/elasticsearch": "^8.15.0",
+    "bcrypt": "^5.1.1",
+    "connect-redis": "7.1.1",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "express-session": "^1.18.1",
+    "mysql2": "^3.11.3",
+    "redis": "^4.7.0",
+    "zod": "^3.23.8"
+  }
+}

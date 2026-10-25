@@ -1,0 +1,10 @@
+node_modules/
+.env
+dist/
+.DS_Store
+*.log
+
+# team-internal notes (not part of the repo)
+CLAUDE.md
+docs/team/
+docs/WORK_SPLIT.md
