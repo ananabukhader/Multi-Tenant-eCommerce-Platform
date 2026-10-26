@@ -1,42 +1,71 @@
-﻿# Souqly — Multi-Tenant eCommerce Marketplace (Group 09)
+﻿# Souqly
 
-Advanced Database Systems (10636415) · Fall 2026 · An-Najah National University
+A multi-tenant eCommerce marketplace. Many independent stores sell on one platform: shoppers browse
+and buy from every store, merchants manage their own stores, and platform admins manage stores and accounts.
 
-| Member | Area |
-|---|---|
-| Yaman | Platform core, Auth & Accounts, Admin, Monitoring (Kibana) |
-| Anan  | Catalogue & Search (Elasticsearch), Storefront |
-| Amal  | Cart (Redis) & Orders / Checkout transactions |
-| Noor  | Merchant dashboard (store, products, inventory, orders, sales) |
-
+Built for Advanced Database Systems (10636415), An-Najah National University, Fall 2026.
 
 ## Stack
-React 18 + Vite · Node.js 22 + Express · MySQL 8.4 (course kit: shopdb / shopdb_full, raw SQL via mysql2; our tables in souqly_app) ·
-Redis 7 (sessions, carts) · Elasticsearch 8 (search, logs) · Kibana 8 (monitoring).
+- **Client:** React 18 + Vite
+- **API:** Node.js 22 + Express, raw parameterized SQL (mysql2)
+- **MySQL 8:** the course dataset (`shopdb` / `shopdb_full`) plus our own tables in `souqly_app`
+- **Redis 7:** sessions and shopping carts
+- **Elasticsearch 8 + Kibana 8** (optional): product search, request logs and monitoring dashboards
 
-## Local setup
+## Project structure
+```
+server/             Express API — src/core (shared infrastructure), src/modules/<feature>
+client/             React SPA — src/core (shared UI), src/features/<feature>
+db/migrations/      creates the souqly_app database and its tables
+docs/               API reference (API_CONTRACT.md) and course schema summary (schema.sql)
+souqly/             early UI prototype (standalone, mock data)
+docker-compose.yml  Redis, Elasticsearch and Kibana for local development
+```
+
+## Prerequisites
+- Node.js 22+
+- MySQL 8 loaded with the course dataset (db102-capstone-kit, **seed 42**) → `shopdb` and `shopdb_full`,
+  with the `app` user (SELECT/INSERT/UPDATE/DELETE) and an admin user (`db102`)
+- Redis 7 (local install or Docker)
+- Optional: Elasticsearch 8 + Kibana 8
+
+## Setup
 ```bash
-# 0. Course DB: install the db102-capstone-kit (seed 42) → shopdb + shopdb_full. Then, once, as db102:
+# 1. Database — once, as the admin user
 mysql -u db102 -p < db/migrations/000_create_souqly_app.sql
 mysql -u db102 -p souqly_app < db/migrations/001_souqly_app_tables.sql
 
-# 1. Redis + Elasticsearch + Kibana
+# 2. Redis (+ Elasticsearch/Kibana) — or run redis-server locally
 docker compose up -d
 
-# 2. API
+# 3. API
 cd server
-cp .env.example .env        # MYSQL_PASSWORD of the `app` user
+cp .env.example .env          # set MYSQL_PASSWORD and SESSION_SECRET
 npm install
-npm run dev                 # http://localhost:4000/api/health
+npm run seed:dev-accounts     # test logins (safe to re-run)
+npm run dev                   # http://localhost:4000/api/health
 
-# 3. Web client
+# 4. Web client
 cd ../client
 npm install
-npm run dev                 # http://localhost:5173
+npm run dev                   # http://localhost:5173 (proxies /api to :4000)
 ```
+On Windows with MySQL/Redis inside WSL, use `127.0.0.1` instead of `localhost` in `server/.env`.
 Kibana: http://localhost:5601 · Elasticsearch: http://localhost:9200
 
-## Working without waiting for teammates
-With `DEV_AUTH=true` in `server/.env` you can impersonate any user by sending the header
-`X-Dev-User: <role>:<accountId>[:<tenantId>:<storeId>]` (e.g. `merchant:3:1:1`). In the web client, the
-dev switcher in the top bar sets it for you. So nobody needs the real login to start working.
+## Test accounts
+Created by `npm run seed:dev-accounts`. Password for all: `Souqly123!`
+
+| Role | Email |
+|---|---|
+| admin | `admin@souqly.test` |
+| merchant | `merchant<tenantId>@souqly.test` — one per tenant (e.g. `merchant1@souqly.test` → stores 1 and 181) |
+| customer | the 5 customers with the most orders in the dataset (the script prints their emails) |
+
+New customers can register at `/register`. After 5 failed sign-ins an email is locked for 15 minutes;
+to unlock it in development: `redis-cli del login_fail:<email>`.
+
+## Development login
+With `DEV_AUTH=true` in `server/.env` (never in production), a request can act as any user with the header
+`X-Dev-User: <role>:<accountId>[:<tenantId>:<storeId>]`, e.g. `merchant:2:1:1`.
+In the web client, the "dev as" field in the top bar sets it.

@@ -1,29 +1,40 @@
-# API Contract (source of truth)
+# Souqly API
 
-Build the frontend against this contract even before the backend exists (mock the response),
-and build the backend exactly to it. Changing it = agree in the group chat + update this file in the PR.
-All responses follow `docs/CONVENTIONS.md` (`{ data, meta }` / `{ error }`).
-Field names follow the REAL schema (see `docs/SCHEMA_NOTES.md`): product `title`, `sku`, `category` (string),
-`stockQty`; order `status` ∈ `pending|paid|fulfilled|shipped|delivered|cancelled|refunded`.
+Base path `/api`. JSON in, JSON out; camelCase in JSON. Field names follow the course schema (`docs/schema.sql`):
+product `title`, `sku`, `category` (string), `stockQty`; order `status` ∈ `pending|paid|fulfilled|shipped|delivered|cancelled|refunded`.
 
-Legend: 🌐 public · 👤 customer · 🏪 merchant (tenant + active store from session) · 🛡 admin
+## Conventions
+- Success: `{ "data": ..., "meta": { ... } }` (`meta` only for lists).
+- Error: `{ "error": { "code": "SNAKE_CASE", "message": "human text", "details": ... } }`.
+- Status codes: 200, 201 created, 204 no body, 400 validation (`VALIDATION_ERROR`), 401 not signed in,
+  403 wrong role, 404 not found (also for another tenant's data — existence is never revealed), 409 conflict, 500.
+- Lists use keyset pagination: `?limit=20&cursor=<opaque>` → `meta: { nextCursor }` (null at the end). Default 20, max 100.
+- Money is returned as a 2-decimal string (`"149.90"`). Dates are ISO-8601 strings.
 
-## Core (already implemented)
-| Method | Path | Auth | Response `data` |
+## Access levels
+| Access | Meaning |
+|---|---|
+| public | no sign-in needed |
+| customer | signed-in customer account |
+| merchant | signed-in merchant; tenant and active store come from the session, never from the request |
+| admin | signed-in platform admin |
+
+## Platform
+| Method | Path | Access | Response `data` |
 |---|---|---|---|
-| GET | /api/health | 🌐 | `{ mysql, redis, elasticsearch }` each `"up"|"down"` |
-| GET | /api/session | 🌐 | `{ user: { id, name, role, tenantId, storeId, storeIds } | null }` |
+| GET | /api/health | public | `{ mysql, redis, elasticsearch }` each `"up"|"down"` |
+| GET | /api/session | public | `{ user: { id, name, role, tenantId, storeId, storeIds } | null }` |
 
-## Auth — YAMAN (`/api/auth`)
-| Method | Path | Auth | Body | Response `data` / errors |
+## Auth (`/api/auth`)
+| Method | Path | Access | Body | Response `data` / errors |
 |---|---|---|---|---|
-| POST | /register | 🌐 | `{ firstName, lastName, email, password, phone?, countryCode? }` | 201 `{ user }` · 409 `EMAIL_TAKEN` |
-| POST | /login | 🌐 | `{ email, password }` | `{ user }` (sets cookie) · 401 `INVALID_CREDENTIALS` · 423 `ACCOUNT_LOCKED` · 403 `ACCOUNT_DISABLED` |
+| POST | /register | public | `{ firstName, lastName, email, password, phone?, countryCode? }` | 201 `{ user }` · 409 `EMAIL_TAKEN` |
+| POST | /login | public | `{ email, password }` | `{ user }` (sets cookie) · 401 `INVALID_CREDENTIALS` · 423 `ACCOUNT_LOCKED` · 403 `ACCOUNT_DISABLED` |
 | POST | /logout | any | – | 204 |
-| POST | /active-store | 🏪 | `{ storeId }` (must be in session `storeIds`) | `{ user }` · 404 otherwise |
-| GET | /my-stores | 🏪 | – | `[{ id, name, slug, status }]` stores of the merchant's tenant |
+| POST | /active-store | merchant | `{ storeId }` (must be in session `storeIds`) | `{ user }` · 404 otherwise |
+| GET | /my-stores | merchant | – | `[{ id, name, slug, status }]` stores of the merchant's tenant |
 
-## Admin — YAMAN (`/api/admin`) 🛡
+## Admin (`/api/admin`) — admin only
 | Method | Path | Query/Body | Response `data` |
 |---|---|---|---|
 | GET | /stores | `?status=&q=&limit=&cursor=` | `[{ id, name, slug, status, tenant: { id, name, plan }, createdAt }]` |
@@ -32,24 +43,29 @@ Legend: 🌐 public · 👤 customer · 🏪 merchant (tenant + active store fro
 | PATCH | /accounts/:accountId | `{ active: boolean }` | `{ id, active }` |
 | GET | /stats | – | `{ stores: { active, suspended }, tenantsByPlan: { basic, pro, enterprise }, accounts: { customers, merchants, admins }, ordersToday }` |
 
-## Catalogue — ANAN (`/api/catalog`) 🌐 (only `is_active = 1` products of non-suspended stores)
+## Catalogue (`/api/catalog`) — public
+Only `is_active = 1` products of non-suspended stores.
+
 | Method | Path | Query | Response `data` |
 |---|---|---|---|
 | GET | /products | `?category=&storeId=&limit=&cursor=` | `[ProductCard]` |
 | GET | /products/:productId | – | `ProductDetail` · 404 if inactive or store suspended |
-| GET | /categories | – | `[{ name, productCount }]` (cache in Redis 10 min) |
+| GET | /categories | – | `[{ name, productCount }]` (cached in Redis 10 min) |
 | GET | /stores | `?limit=&cursor=` | `[{ id, name, slug }]` |
 | GET | /stores/:slug | – | `{ id, name, slug, currency, description, logoUrl }` · 404 if suspended |
 
 `ProductCard = { id, title, price, currency, category, inStock, store: { id, name, slug } }`
-`ProductDetail = ProductCard + { sku, stockQty }`  (no description/images in course schema)
+`ProductDetail = ProductCard + { sku, stockQty }`  (no description/images in the course schema)
 
-## Search — ANAN (`/api/search`) 🌐
+## Search (`/api/search`) — public
+| Method | Path | Query | Response `data` |
+|---|---|---|---|
 | GET | / | `?q=&category=&storeId=&minPrice=&maxPrice=&page=1&size=20` | `[ProductCard]`, `meta: { total, page, size, suggestions: [string] }` |
 
-## Cart — AMAL (`/api/cart`) 🌐 guests + 👤 customers
-Guests are identified by an HttpOnly `guest_cart` cookie (set by the cart module). When a signed-in
-customer calls any cart endpoint while a `guest_cart` cookie exists, the guest cart is merged and the cookie cleared.
+## Cart (`/api/cart`) — public (guests) and customers
+Guests are identified by an HttpOnly `guest_cart` cookie. When a signed-in customer calls any cart endpoint
+while a `guest_cart` cookie exists, the guest cart is merged and the cookie cleared.
+
 | Method | Path | Body | Response `data` |
 |---|---|---|---|
 | GET | / | – | `Cart` |
@@ -60,7 +76,7 @@ customer calls any cart endpoint while a `guest_cart` cookie exists, the guest c
 `Cart = { stores: [{ storeId, storeName, currency, items: [{ productId, title, price, quantity, lineTotal }], subtotal }], itemCount }`
 (no grand total — stores may have different currencies)
 
-## Orders — AMAL (`/api/orders`) 👤
+## Orders (`/api/orders`) — customer
 | Method | Path | Body/Query | Response `data` |
 |---|---|---|---|
 | POST | / | `{ storeId, shipping: { city, countryCode, phone } }` | 201 `Order` · 400 `CART_EMPTY_FOR_STORE` · 409 `INSUFFICIENT_STOCK` with `details: [{ productId, requested, available }]` |
@@ -71,7 +87,9 @@ customer calls any cart endpoint while a `guest_cart` cookie exists, the guest c
 `OrderSummary = { id, orderNumber, store: { id, name }, status, currency, total, itemCount, createdAt }`
 `Order = OrderSummary + { subtotal, shippingFee, discount, items: [{ productId, title, unitPrice, quantity, lineTotal }], shipping: { city, country }, payment: { provider, status } | null }`
 
-## Merchant — NOOR (`/api/merchant`) 🏪 (everything scoped to `req.tenantId` + `req.storeId`)
+## Merchant (`/api/merchant`) — merchant
+Everything is scoped to the session's tenant and active store.
+
 | Method | Path | Body/Query | Response `data` |
 |---|---|---|---|
 | GET | /store | – | `{ id, name, slug, currency, status, description, logoUrl, contactEmail, contactPhone }` |
@@ -87,5 +105,5 @@ customer calls any cart endpoint while a `guest_cart` cookie exists, the guest c
 | PATCH | /orders/:orderId/status | `{ status }` | `{ id, status }` · 409 `INVALID_TRANSITION` |
 | GET | /sales | `?period=day|week|month&anchor=YYYY-MM-DD` | `{ currency, revenue, orderCount, avgOrderValue, byStatus: {status: count}, topProducts: [{ id, title, quantity, revenue }], series: [{ date, revenue, orders }] }` |
 
-`anchor` defaults to today; for the demo use `2026-09-12` (course data ends there).
-Revenue counts statuses `paid, fulfilled, shipped, delivered` (`REVENUE_STATUSES` in core).
+`anchor` defaults to today; the course dataset ends on `2026-09-12`.
+Revenue counts statuses `paid, fulfilled, shipped, delivered` (`REVENUE_STATUSES` in `server/src/core/orderStatus.js`).

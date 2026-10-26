@@ -1,4 +1,4 @@
-// Single source of truth for the order lifecycle (orders [Amal] and merchant [Noor]).
+// Single source of truth for the order lifecycle (customer orders and merchant order management).
 // Values are the real course enum: orders.status ENUM('pending','paid','fulfilled','shipped','delivered','cancelled','refunded')
 export const ORDER_STATUS = Object.freeze({
   PENDING: 'pending',
