@@ -1,4 +1,4 @@
-// OPTIONAL (P3): write behaviour events into the course `events` table, fire-and-forget.
+// Optional: write behaviour events into the course `events` table, fire-and-forget.
 // Visitor id = 32-hex cookie `souqly_vid` (events.session_id is CHAR(32)), set by visitorId middleware.
 import { randomBytes } from 'node:crypto';
 import { query } from './db.js';
