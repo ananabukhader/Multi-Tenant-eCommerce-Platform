@@ -10,7 +10,7 @@ const DUMMY_HASH = bcrypt.hashSync('timing-equalizer', BCRYPT_COST);
 
 const invalidCredentials = () => new AppError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect');
 
-/** Build the session user (exact shape documented in ARCHITECTURE §6). */
+/** Build the session user: { id, name, role, tenantId, storeIds, storeId }. */
 async function buildSessionUser(account) {
   const user = {
     id: Number(account.id),

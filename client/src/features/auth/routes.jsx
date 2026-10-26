@@ -1,4 +1,3 @@
-// OWNER: Yaman — see docs/team/01-yaman.md
 import LoginPage from './LoginPage.jsx';
 import RegisterPage from './RegisterPage.jsx';
 import LogoutPage from './LogoutPage.jsx';

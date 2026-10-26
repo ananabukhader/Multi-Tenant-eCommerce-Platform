@@ -1,4 +1,4 @@
-// OWNER: Yaman — UC-04 Register, UC-05 Sign In / Sign Out. See docs/API_CONTRACT.md → Auth.
+// Auth: register, sign in / sign out, merchant active store.
 import { Router } from 'express';
 import { validate } from '../../core/middleware/validate.js';
 import { requireAuth, requireMerchant } from '../../core/middleware/auth.js';
