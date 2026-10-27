@@ -1,8 +1,23 @@
-import Placeholder from '../../core/Placeholder.jsx';
+import CheckoutPage from './CheckoutPage.jsx';
+import OrdersPage from './OrdersPage.jsx';
+import OrderDetailsPage from './OrderDetailsPage.jsx';
 
 export const routes = [
-  { path: '/orders', element: <Placeholder title="My orders" />, roles: ['customer'] },
-  { path: '/checkout/:storeId', element: <Placeholder title="Checkout" />, roles: ['customer'] },
+  {
+    path: '/orders',
+    element: <OrdersPage />,
+    roles: ['customer'],
+  },
+  {
+    path: '/orders/:orderId',
+    element: <OrderDetailsPage />,
+    roles: ['customer'],
+  },
+  {
+    path: '/checkout/:storeId',
+    element: <CheckoutPage />,
+    roles: ['customer'],
+  },
 ];
 
 export const nav = [

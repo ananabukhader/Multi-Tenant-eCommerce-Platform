@@ -325,3 +325,130 @@ export async function findOrderPayment(tx, orderId) {
 
   return rows[0] ?? null;
 }
+export async function findAccountCustomerIds(db, accountId) {
+  const rows = await db.query(
+    `SELECT customer_id
+     FROM souqly_app.account_customers
+     WHERE account_id = ?`,
+    [accountId],
+  );
+
+  return rows.map((row) => row.customer_id);
+}
+
+export async function findCustomerOrders(
+  db,
+  customerIds,
+  { status, cursorId, limit },
+) {
+  if (customerIds.length === 0) return [];
+
+  let sql = `
+    SELECT
+      o.id,
+      o.order_number AS orderNumber,
+      o.store_id AS storeId,
+      s.name AS storeName,
+      o.status,
+      o.currency,
+      o.total,
+      o.item_count AS itemCount,
+      o.created_at AS createdAt
+    FROM orders o
+    JOIN stores s
+      ON s.id = o.store_id
+      AND s.tenant_id = o.tenant_id
+    WHERE o.customer_id IN (?)
+  `;
+
+  const params = [customerIds];
+
+  if (status) {
+    sql += ' AND o.status = ?';
+    params.push(status);
+  }
+
+  if (cursorId !== null) {
+    sql += ' AND o.id < ?';
+    params.push(cursorId);
+  }
+
+  sql += ' ORDER BY o.id DESC LIMIT ?';
+  params.push(limit + 1);
+
+  return db.query(sql, params);
+}
+export async function lockOwnedOrder(tx, accountId, orderId) {
+  const rows = await tx.query(
+    `SELECT
+       o.id,
+       o.tenant_id AS tenantId,
+       o.store_id AS storeId,
+       o.status
+     FROM orders o
+     JOIN souqly_app.account_customers ac
+       ON ac.customer_id = o.customer_id
+       AND ac.store_id = o.store_id
+     WHERE o.id = ?
+       AND ac.account_id = ?
+     FOR UPDATE`,
+    [orderId, accountId],
+  );
+
+  return rows[0] ?? null;
+}
+export async function findItemsForCancellation(tx, orderId) {
+  return tx.query(
+    `SELECT
+       product_id AS productId,
+       quantity
+     FROM order_items
+     WHERE order_id = ?
+     ORDER BY product_id`,
+    [orderId],
+  );
+}
+
+export async function markOrderCancelled(tx, orderId) {
+  await tx.query(
+    `UPDATE orders
+     SET status = 'cancelled',
+         updated_at = NOW()
+     WHERE id = ?`,
+    [orderId],
+  );
+}
+
+export async function restoreStock(
+  tx,
+  tenantId,
+  storeId,
+  productId,
+  quantity,
+) {
+  const result = await tx.query(
+    `UPDATE products
+     SET stock_qty = stock_qty + ?
+     WHERE id = ?
+       AND tenant_id = ?
+       AND store_id = ?`,
+    [quantity, productId, tenantId, storeId],
+  );
+
+  if (result.affectedRows !== 1) {
+    throw conflict(
+      'STOCK_RESTORE_FAILED',
+      'Could not restore stock for a product',
+    );
+  }
+}
+
+export async function deleteAuthorizedCodPayment(tx, orderId) {
+  await tx.query(
+    `DELETE FROM payments
+     WHERE order_id = ?
+       AND provider = 'cod'
+       AND status = 'authorized'`,
+    [orderId],
+  );
+}

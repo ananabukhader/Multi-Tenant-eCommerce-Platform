@@ -182,6 +182,9 @@ export default function CartPage() {
                   Subtotal: {store.subtotal} {store.currency}
                 </strong>
               </p>
+              <Link to={`/checkout/${store.storeId}`}>
+                Checkout this store
+              </Link>
             </section>
           ))}
 

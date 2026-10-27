@@ -24,3 +24,25 @@ export const checkoutBody = z.object({
       .max(30),
   }),
 });
+export const listOrdersQuery = z.object({
+  status: z.enum([
+    'pending',
+    'paid',
+    'fulfilled',
+    'shipped',
+    'delivered',
+    'cancelled',
+    'refunded',
+  ]).optional(),
+
+  limit: z.coerce.number()
+    .int()
+    .min(1)
+    .max(100)
+    .default(20),
+
+  cursor: z.string()
+    .min(1)
+    .max(200)
+    .optional(),
+});
