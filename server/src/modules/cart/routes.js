@@ -1,4 +1,3 @@
-// OWNER: Amal
 import { Router } from 'express';
 import { identifyCart } from './middleware.js';
 import { validate } from '../../core/middleware/validate.js';

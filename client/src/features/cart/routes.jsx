@@ -1,4 +1,3 @@
-// OWNER: Amal
 import CartPage from './CartPage.jsx';
 
 export const routes = [
