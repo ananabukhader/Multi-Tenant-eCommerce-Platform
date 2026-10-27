@@ -1,4 +1,4 @@
-// Shared. Features are auto-loaded from src/features/<name>/routes.jsx — never edit this file to add a page.
+// Features are auto-loaded from src/features/<name>/routes.jsx — no need to edit this file to add a page.
 // Each feature exports: routes = [{ path, element, roles? }], nav = [{ to, label, roles? }]
 import { Routes, Route } from 'react-router-dom';
 import Layout from './core/Layout.jsx';

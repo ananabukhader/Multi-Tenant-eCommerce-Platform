@@ -1,4 +1,4 @@
-// Session → req.user. Shape (set by Yaman's login):
+// Session → req.user. Shape (set at login):
 //   { id, name, role, tenantId, storeIds, storeId }
 //   id = souqly_app.accounts.id; tenantId/storeIds/storeId only for merchants (storeId = active store).
 // DEV ONLY: header X-Dev-User: role:accountId[:tenantId:storeId] (DEV_AUTH=true), e.g. merchant:3:1:1

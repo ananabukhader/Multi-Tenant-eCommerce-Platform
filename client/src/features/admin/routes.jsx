@@ -1,8 +1,7 @@
-// OWNER: Yaman — see docs/team/01-yaman.md
-import Placeholder from '../../core/Placeholder.jsx';
+import AdminPage from './AdminPage.jsx';
 
 export const routes = [
-  { path: '/admin', element: <Placeholder title="Admin" owner="Yaman" />, roles: ['admin'] },
+  { path: '/admin', element: <AdminPage />, roles: ['admin'] },
 ];
 
 export const nav = [
