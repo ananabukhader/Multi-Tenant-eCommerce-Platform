@@ -1,0 +1,109 @@
+// All SQL of the admin module. Course tables are unqualified; our tables live in souqly_app.
+import { query } from '../../core/db.js';
+
+/** LIKE pattern matching `q` anywhere, with the user's % _ \ treated literally. */
+const contains = (q) => `%${q.replace(/[\\%_]/g, '\\$&')}%`;
+
+// ---- stores ----
+
+/** Stores with tenant and status (a store without a store_settings row is active). Keyset on id, ascending. */
+export async function listStores({ q, status, limit, afterId }) {
+  const where = [];
+  const params = [];
+  if (status) { where.push("COALESCE(ss.status, 'active') = ?"); params.push(status); }
+  if (q) {
+    where.push('(s.name LIKE ? OR s.slug LIKE ? OR t.name LIKE ?)');
+    params.push(contains(q), contains(q), contains(q));
+  }
+  if (afterId) { where.push('s.id > ?'); params.push(afterId); }
+  params.push(limit + 1); // one extra row tells us whether there is a next page
+  return query(
+    `SELECT s.id, s.name, s.slug, COALESCE(ss.status, 'active') AS status, s.created_at AS createdAt,
+            t.id AS tenantId, t.name AS tenantName, t.plan AS tenantPlan
+       FROM stores s
+       JOIN tenants t ON t.id = s.tenant_id
+       LEFT JOIN souqly_app.store_settings ss ON ss.store_id = s.id
+      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+      ORDER BY s.id
+      LIMIT ?`,
+    params,
+  );
+}
+
+export async function storeExists(storeId) {
+  const rows = await query('SELECT id FROM stores WHERE id = ?', [storeId]);
+  return rows.length > 0;
+}
+
+export async function upsertStoreStatus(storeId, status) {
+  await query(
+    `INSERT INTO souqly_app.store_settings (store_id, status) VALUES (?, ?)
+     ON DUPLICATE KEY UPDATE status = VALUES(status)`,
+    [storeId, status],
+  );
+}
+
+// ---- accounts ----
+
+/** Platform accounts, newest first. Keyset on id, descending. */
+export async function listAccounts({ role, q, active, limit, beforeId }) {
+  const where = [];
+  const params = [];
+  if (role) { where.push('role = ?'); params.push(role); }
+  if (active !== undefined) { where.push('is_active = ?'); params.push(active ? 1 : 0); }
+  if (q) {
+    where.push('(email LIKE ? OR first_name LIKE ? OR last_name LIKE ?)');
+    params.push(contains(q), contains(q), contains(q));
+  }
+  if (beforeId) { where.push('id < ?'); params.push(beforeId); }
+  params.push(limit + 1);
+  return query(
+    `SELECT id, first_name AS firstName, last_name AS lastName, email, role, tenant_id AS tenantId,
+            is_active AS active, created_at AS createdAt
+       FROM souqly_app.accounts
+      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+      ORDER BY id DESC
+      LIMIT ?`,
+    params,
+  );
+}
+
+export async function findAccount(accountId) {
+  const rows = await query('SELECT id, is_active AS active FROM souqly_app.accounts WHERE id = ?', [accountId]);
+  return rows[0] || null;
+}
+
+export async function setAccountActive(accountId, active) {
+  await query('UPDATE souqly_app.accounts SET is_active = ? WHERE id = ?', [active ? 1 : 0, accountId]);
+}
+
+// ---- stats ----
+
+export const storeCountsByStatus = () => query(
+  `SELECT COALESCE(ss.status, 'active') AS status, COUNT(*) AS n
+     FROM stores s LEFT JOIN souqly_app.store_settings ss ON ss.store_id = s.id
+    GROUP BY COALESCE(ss.status, 'active')`,
+);
+
+export const tenantCountsByPlan = () => query('SELECT plan, COUNT(*) AS n FROM tenants GROUP BY plan');
+
+export const accountCountsByRole = () => query('SELECT role, COUNT(*) AS n FROM souqly_app.accounts GROUP BY role');
+
+export async function maxOrderId() {
+  const rows = await query('SELECT MAX(id) AS id FROM orders');
+  return rows[0].id === null ? null : Number(rows[0].id);
+}
+
+/** First order with id >= fromId and whether it was created today. orders.created_at has no index: look up by PK only. */
+export async function probeOrder(fromId) {
+  const rows = await query(
+    'SELECT id, created_at >= CURDATE() AS today FROM orders WHERE id >= ? ORDER BY id LIMIT 1',
+    [fromId],
+  );
+  return rows[0] ? { id: Number(rows[0].id), today: Boolean(rows[0].today) } : null;
+}
+
+export async function countOrdersFromId(fromId) {
+  const rows = await query('SELECT COUNT(*) AS n FROM orders WHERE id >= ?', [fromId]);
+  return Number(rows[0].n);
+}
