@@ -1,10 +1,10 @@
 import {
+  AppError,
   badRequest,
   conflict,
   notFound,
 } from '../../core/errors.js';
-
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { query, withTransaction } from '../../core/db.js';
 import { redis } from '../../core/redis.js';
 import * as repository from './repository.js';
@@ -167,8 +167,42 @@ async function createOrderInTransaction(
   storeId,
   shipping,
   cartQuantities,
+  idempotency,
+    cartRevision,
 ) {
   return withTransaction(async (tx) => {
+    if (idempotency) {
+      const record = await repository.lockIdempotencyRecord(
+        tx,
+        accountId,
+        idempotency.key,
+        idempotency.hash,
+      );
+
+      if (record.requestHash !== idempotency.hash) {
+        throw conflict(
+          'IDEMPOTENCY_KEY_CONFLICT',
+          'This idempotency key was used with different checkout details',
+        );
+      }
+
+      if (record.orderId !== null) {
+               const purchasedProductIds = record.purchasedItems
+                 ? (
+                     typeof record.purchasedItems === 'string'
+                       ? JSON.parse(record.purchasedItems)
+                       : record.purchasedItems
+                   )
+                 : [];
+
+               return {
+                 orderId: record.orderId,
+                 purchasedProductIds,
+                 cartRevision: record.cartRevision,
+                 replayed: true,
+               };
+      }
+    }
     const account = await repository.findCustomerAccount(
       tx,
       accountId,
@@ -263,42 +297,47 @@ async function createOrderInTransaction(
       subtotal,
     );
 
-    return {
-      orderId,
-      purchasedProductIds: storeProductIds,
-    };
+    if (idempotency) {
+            await repository.saveIdempotencyOrder(
+              tx,
+              accountId,
+              idempotency.key,
+              orderId,
+              cartRevision,
+              storeProductIds,
+            );
+    }
+       return {
+         orderId,
+         purchasedProductIds: storeProductIds,
+         cartRevision,
+         replayed: false,
+       };
   });
 }
-const REMOVE_PURCHASED_ITEMS = `
-  for i = 1, #ARGV, 2 do
-    local productId = ARGV[i]
-    local purchasedQuantity = ARGV[i + 1]
-    local currentQuantity = redis.call('HGET', KEYS[1], productId)
+export async function checkout(
+  accountId,
+  storeId,
+  shipping,
+  cartKey,
+  requestKey,
+) {
+  const idempotency = requestKey
+    ? {
+        key: requestKey,
+        hash: createHash('sha256')
+          .update(JSON.stringify({
+            storeId,
+            shipping: {
+              city: shipping.city,
+              countryCode: shipping.countryCode,
+              phone: shipping.phone,
+            },
+          }))
+          .digest('hex'),
+      }
+    : null;
 
-    if currentQuantity == purchasedQuantity then
-      redis.call('HDEL', KEYS[1], productId)
-    end
-  end
-
-  return 1
-`;
-
-async function removePurchasedItems(cartKey, productIds, cartSnapshot) {
-  if (productIds.length === 0) return;
-
-  const args = [];
-
-  for (const productId of productIds) {
-    args.push(productId, String(cartSnapshot[productId]));
-  }
-
-  await redis.eval(REMOVE_PURCHASED_ITEMS, {
-    keys: [cartKey],
-    arguments: args,
-  });
-}
-
-export async function checkout(accountId, storeId, shipping, cartKey) {
   const lockKey = `checkout:lock:${accountId}`;
   const lockToken = randomBytes(16).toString('hex');
 
@@ -315,38 +354,52 @@ export async function checkout(accountId, storeId, shipping, cartKey) {
   }
 
   try {
-    const cartSnapshot = await redis.hGetAll(cartKey);
-    const cartQuantities = parseCartQuantities(cartSnapshot);
+    const snapshot = await readCartSnapshot(cartKey);
+    const cartQuantities = parseCartQuantities(snapshot.items);
 
-    const { orderId, purchasedProductIds } =
-      await createOrderInTransaction(
-        accountId,
-        storeId,
-        shipping,
-        cartQuantities,
-      );
+    const result = await createOrderInTransaction(
+      accountId,
+      storeId,
+      shipping,
+      cartQuantities,
+      idempotency,
+      snapshot.revision,
+    );
 
-    for (const productId of purchasedProductIds) {
-      emit(EVENTS.STOCK_CHANGED, {
-        productId: Number(productId),
-        storeId,
-      });
+    if (!result.replayed) {
+      for (const productId of result.purchasedProductIds) {
+        emit(EVENTS.STOCK_CHANGED, {
+          productId: Number(productId),
+          storeId,
+        });
+      }
     }
+
+    let cartCleanup;
 
     try {
-      await removePurchasedItems(
+      cartCleanup = await cleanPurchasedItems(
         cartKey,
-        purchasedProductIds,
-        cartSnapshot,
+        result.orderId,
+        result.cartRevision,
+        result.purchasedProductIds,
       );
     } catch (err) {
-    logger.error('Could not remove purchased items from cart', {
-      orderId,
-      error: err.message,
-    });
+      logger.error('Could not clean cart after checkout', {
+        orderId: result.orderId,
+        error: err.message,
+      });
+
+      throw new AppError(
+        503,
+        'CART_CLEANUP_PENDING',
+        'Order may be saved; retry with the same idempotency key',
+      );
     }
 
-    return await getOrder(accountId, orderId);
+    const order = await getOrder(accountId, result.orderId);
+
+    return { order, cartCleanup };
   } finally {
     try {
       await redis.eval(RELEASE_CHECKOUT_LOCK, {
@@ -354,10 +407,11 @@ export async function checkout(accountId, storeId, shipping, cartKey) {
         arguments: [lockToken],
       });
     } catch (err) {
-logger.error('Could not release checkout lock', {
-  accountId,
-  error: err.message,
-});    }
+      logger.error('Could not release checkout lock', {
+        accountId,
+        error: err.message,
+      });
+    }
   }
 }
  export async function listOrders(accountId, options) {
@@ -476,3 +530,81 @@ logger.error('Could not release checkout lock', {
 
    return 0
  `;
+ const READ_CART_SNAPSHOT = `
+   local items = redis.call('HGETALL', KEYS[1])
+   local revision = redis.call('GET', KEYS[2])
+
+   if #items > 0 and not revision then
+     revision = ARGV[1]
+     redis.call('SET', KEYS[2], revision, 'EX', ARGV[2])
+   end
+
+   return {revision or '', items}
+ `;
+
+ async function readCartSnapshot(cartKey) {
+   const [revision, entries] = await redis.eval(READ_CART_SNAPSHOT, {
+     keys: [cartKey, `${cartKey}:revision`],
+     arguments: [
+       randomBytes(16).toString('hex'),
+       String(7 * 24 * 60 * 60),
+     ],
+   });
+
+   const items = {};
+
+   for (let i = 0; i < entries.length; i += 2) {
+     items[entries[i]] = entries[i + 1];
+   }
+
+   return { revision, items };
+ }
+ const CLEAN_PURCHASED_ITEMS = `
+   if redis.call('EXISTS', KEYS[3]) == 1 then
+     return 2
+   end
+
+   local currentRevision = redis.call('GET', KEYS[2])
+
+   if not currentRevision or currentRevision ~= ARGV[1] then
+     return 0
+   end
+
+   for i = 4, #ARGV do
+     redis.call('HDEL', KEYS[1], ARGV[i])
+   end
+
+   redis.call('SET', KEYS[2], ARGV[2], 'EX', ARGV[3])
+   redis.call('SET', KEYS[3], '1', 'EX', ARGV[3])
+
+   return 1
+ `;
+
+ async function cleanPurchasedItems(
+   cartKey,
+   orderId,
+   cartRevision,
+   productIds,
+ ) {
+   if (!cartRevision || productIds.length === 0) {
+     return 'unavailable';
+   }
+
+   const result = await redis.eval(CLEAN_PURCHASED_ITEMS, {
+     keys: [
+       cartKey,
+       `${cartKey}:revision`,
+       `checkout:cleaned:${orderId}`,
+     ],
+     arguments: [
+       cartRevision,
+       randomBytes(16).toString('hex'),
+       String(7 * 24 * 60 * 60),
+       ...productIds.map(String),
+     ],
+   });
+
+   if (result === 0) return 'changed';
+   if (result === 2) return 'already_cleaned';
+   return 'cleaned';
+ }

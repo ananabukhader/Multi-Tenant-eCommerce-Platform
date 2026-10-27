@@ -46,3 +46,7 @@ export const listOrdersQuery = z.object({
     .max(200)
     .optional(),
 });
+export const idempotencyKey = z.string()
+  .min(1)
+  .max(128)
+  .regex(/^[A-Za-z0-9._~-]+$/);

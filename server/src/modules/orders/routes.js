@@ -9,7 +9,11 @@ import {
   listOrders,
   cancelOrder,
 } from './service.js';
-import { checkoutBody, listOrdersQuery } from './schemas.js';
+import {
+  checkoutBody,
+  listOrdersQuery,
+  idempotencyKey,
+} from './schemas.js';
 export const basePath = '/api/orders';
 export const router = Router();
 
@@ -19,16 +23,24 @@ router.post(
   validate({ body: checkoutBody }),
   async (req, res, next) => {
     try {
-      const cartKey = `cart:u:${req.user.id}`;
+        const cartKey = `cart:u:${req.user.id}`;
+        const requestKey = idempotencyKey.parse(
+          req.get('Idempotency-Key'),
+        );
 
-      const order = await checkout(
-        req.user.id,
-        req.body.storeId,
-        req.body.shipping,
-        cartKey,
-      );
+            const result = await checkout(
+              req.user.id,
+              req.body.storeId,
+              req.body.shipping,
+              cartKey,
+              requestKey,
+            );
 
-      res.status(201).json({ data: order });
+            res.status(201).json({
+              data: result.order,
+              meta: { cartCleanup: result.cartCleanup },
+            });
+
     } catch (err) {
       next(err);
     }

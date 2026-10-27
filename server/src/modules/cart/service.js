@@ -4,7 +4,7 @@ import {
   findCartProducts,
   findAvailableProduct,
 } from './repository.js';
-
+import { randomUUID } from 'node:crypto';
 const CART_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 export async function readCartItems(cartKey) {
@@ -97,6 +97,9 @@ export async function setCartItem(cartKey, productId, quantity) {
   await redis.multi()
     .hSet(cartKey, String(productId), String(quantity))
     .expire(cartKey, CART_TTL_SECONDS)
+    .set(`${cartKey}:revision`, randomUUID(), {
+      EX: CART_TTL_SECONDS,
+    })
     .exec();
 
   return getCart(cartKey);
@@ -105,11 +108,19 @@ export async function removeCartItem(cartKey, productId) {
   await redis.multi()
     .hDel(cartKey, String(productId))
     .expire(cartKey, CART_TTL_SECONDS)
+    .set(`${cartKey}:revision`, randomUUID(), {
+      EX: CART_TTL_SECONDS,
+    })
     .exec();
 
   return getCart(cartKey);
 }
 
 export async function clearCart(cartKey) {
-  await redis.del(cartKey);
+  await redis.multi()
+    .del(cartKey)
+    .set(`${cartKey}:revision`, randomUUID(), {
+      EX: CART_TTL_SECONDS,
+    })
+    .exec();
 }

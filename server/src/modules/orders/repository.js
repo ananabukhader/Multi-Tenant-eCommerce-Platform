@@ -452,3 +452,59 @@ export async function deleteAuthorizedCodPayment(tx, orderId) {
     [orderId],
   );
 }
+export async function lockIdempotencyRecord(
+  tx,
+  accountId,
+  requestKey,
+  requestHash,
+) {
+  await tx.query(
+    `INSERT INTO souqly_app.checkout_idempotency (
+       account_id,
+       request_key,
+       request_hash
+     ) VALUES (?, ?, ?)
+     ON DUPLICATE KEY UPDATE request_key = request_key`,
+    [accountId, requestKey, requestHash],
+  );
+
+  const rows = await tx.query(
+    `SELECT
+       request_hash AS requestHash,
+       order_id AS orderId,
+       cart_revision AS cartRevision,
+       purchased_items AS purchasedItems
+     FROM souqly_app.checkout_idempotency
+     WHERE account_id = ?
+       AND request_key = ?
+     FOR UPDATE`,
+    [accountId, requestKey],
+  );
+
+  return rows[0];
+}
+
+export async function saveIdempotencyOrder(
+  tx,
+  accountId,
+  requestKey,
+  orderId,
+  cartRevision,
+  purchasedItems,
+) {
+  await tx.query(
+    `UPDATE souqly_app.checkout_idempotency
+     SET order_id = ?,
+         cart_revision = ?,
+         purchased_items = ?
+     WHERE account_id = ?
+       AND request_key = ?`,
+    [
+      orderId,
+      cartRevision,
+      JSON.stringify(purchasedItems),
+      accountId,
+      requestKey,
+    ],
+  );
+}

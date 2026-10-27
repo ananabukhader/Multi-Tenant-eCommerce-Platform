@@ -44,8 +44,9 @@ const MERGE_CART_SCRIPT = `
     redis.call('HINCRBY', KEYS[2], items[i], items[i + 1])
   end
 
-  redis.call('EXPIRE', KEYS[2], ARGV[1])
-  redis.call('DEL', KEYS[1])
+   redis.call('EXPIRE', KEYS[2], ARGV[1])
+   redis.call('SET', KEYS[3], ARGV[2], 'EX', ARGV[1])
+   redis.call('DEL', KEYS[1])
 
   return 1
 `;
@@ -65,8 +66,15 @@ export async function identifyCart(req, res, next) {
 
       if (validGuestId) {
         const result = await redis.eval(MERGE_CART_SCRIPT, {
-          keys: [`cart:g:${guestId}`, req.cartKey],
-          arguments: [String(SEVEN_DAYS_SECONDS)],
+                  keys: [
+                    `cart:g:${guestId}`,
+                    req.cartKey,
+                    `${req.cartKey}:revision`,
+                  ],
+                  arguments: [
+                    String(SEVEN_DAYS_SECONDS),
+                    randomUUID(),
+                  ],
         });
 
         if (result === -1) {

@@ -67,6 +67,7 @@ async function submitCheckout(accountId) {
       headers: {
         'Content-Type': 'application/json',
         'X-Dev-User': `customer:${accountId}`,
+        'Idempotency-Key': `concurrency-${runId}-${accountId}`,
       },
       body: JSON.stringify({
         storeId: STORE_ID,
