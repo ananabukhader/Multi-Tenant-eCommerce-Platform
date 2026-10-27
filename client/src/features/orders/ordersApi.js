@@ -34,5 +34,6 @@ export async function submitOrder(body, requestKey) {
     );
   }
 
+  window.dispatchEvent(new Event('souqly:cart-changed'));
   return json;
 }

@@ -36,6 +36,7 @@ export default function CartPage() {
 
     try {
       const { data } = await api(path, options);
+      window.dispatchEvent(new Event('souqly:cart-changed'));
 
       setCart(
         data ?? {
