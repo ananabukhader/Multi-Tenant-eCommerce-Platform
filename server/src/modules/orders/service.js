@@ -262,7 +262,7 @@ async function createOrderInTransaction(
       customerId,
     );
 
-    const orderNumber = randomBytes(10).toString('hex');
+    const orderNumber = `SQ-${randomBytes(10).toString('hex')}`;
 
     const orderId = await repository.insertOrder(tx, {
       store,
