@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../core/api.js';
+import { ArrowRight, Package, ShoppingBag } from 'lucide-react';
+import './orders.css';
 
 export default function OrdersPage() {
   const [orders, setOrders] = useState([]);
@@ -55,31 +57,100 @@ export default function OrdersPage() {
   }
 
   return (
-    <section>
-      <h1>My orders</h1>
+    <section className="sq-orders" aria-busy={loading || loadingMore}>
+      <h1 className="sq-orders-title">My orders</h1>
+      <p className="sq-orders-subtitle">
+        View your purchases and track each order.
+      </p>
 
-      {error && <p role="alert">{error}</p>}
-      {loading && <p role="status">Loading your orders...</p>}
-
-      {!loading && !error && orders.length === 0 && (
-        <p>You have no orders yet.</p>
+      {error && (
+        <div className="sq-orders-alert" role="alert">
+          {error}
+        </div>
       )}
 
-      {orders.map((order) => (
-        <article key={order.id}>
-          <h2>Order {order.orderNumber}</h2>
-          <p>Store: {order.store.name}</p>
-          <p>Status: {order.status}</p>
-          <p>
-            Total: {order.total} {order.currency}
+      {loading && (
+        <p className="sq-orders-status" role="status">
+          Loading your orders...
+        </p>
+      )}
+
+      {!loading && !error && orders.length === 0 && (
+        <div className="sq-orders-card sq-orders-empty">
+          <ShoppingBag size={40} aria-hidden="true" />
+          <h2>You have no orders yet</h2>
+          <p className="sq-orders-subtitle">
+            Discover independent stores and find something you love.
           </p>
-          <p>Items: {order.itemCount}</p>
-          <Link to={`/orders/${order.id}`}>View details</Link>
-        </article>
-      ))}
+          <Link className="sq-orders-primary" to="/stores">
+            Browse stores
+          </Link>
+        </div>
+      )}
+
+      <div className="sq-orders-list">
+        {orders.map((order) => (
+          <article className="sq-orders-card" key={order.id}>
+            <header className="sq-orders-list-header">
+              <div>
+                <h2 className="sq-orders-list-number">
+                  <Package size={18} aria-hidden="true" />
+                  {order.orderNumber}
+                </h2>
+                <p className="sq-orders-note">
+                  Placed on{' '}
+                  <time dateTime={order.createdAt}>
+                    {new Date(order.createdAt).toLocaleDateString()}
+                  </time>
+                </p>
+              </div>
+              <span
+                className="sq-orders-badge"
+                data-status={order.status}
+              >
+                {order.status.charAt(0).toUpperCase() +
+                  order.status.slice(1)}
+              </span>
+            </header>
+
+            <dl className="sq-orders-list-meta">
+              <div>
+                <dt>Store</dt>
+                <dd>{order.store.name}</dd>
+              </div>
+              <div>
+                <dt>Items</dt>
+                <dd>{order.itemCount}</dd>
+              </div>
+              <div>
+                <dt>Total</dt>
+                <dd>{order.total} {order.currency}</dd>
+              </div>
+            </dl>
+
+            <footer className="sq-orders-list-footer">
+              <span className="sq-orders-note">
+                {order.status === 'pending'
+                  ? 'Awaiting store confirmation'
+                  : order.status === 'cancelled'
+                    ? 'This order has been cancelled'
+                    : 'View details for order information'}
+              </span>
+              <Link
+                className="sq-orders-primary"
+                to={`/orders/${order.id}`}
+              >
+                View details
+                <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </footer>
+          </article>
+        ))}
+      </div>
 
       {nextCursor && (
         <button
+          className="sq-orders-primary sq-orders-load-more"
           type="button"
           onClick={loadMore}
           disabled={loadingMore}

@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../../core/api.js';
 import { submitOrder } from './ordersApi.js';
+import {
+  ArrowLeft, Banknote, CheckCircle2, Lock, Package,
+} from 'lucide-react';
+import './orders.css';
 export default function CheckoutPage() {
   const { storeId } = useParams();
 
@@ -191,113 +195,231 @@ if (
 }
   if (order) {
     return (
-      <section>
-            <h1>Order details</h1>
-            <p>Order number: {order.orderNumber}</p>
-            <p>Status: {order.status}</p>
-            {(cartCleanup === 'changed' || cartCleanup === 'unavailable') && (
-              <p role="alert">
-                Please review your cart. Some items may still be in it.
-              </p>
-            )}
-        <p>
-          Total: {order.total} {order.currency}
-        </p>
-        <Link to="/orders">View my orders</Link>
+      <section className="sq-orders">
+        <div className="sq-orders-card sq-orders-success">
+          <div className="sq-orders-success-icon">
+            <CheckCircle2 size={36} aria-hidden="true" />
+          </div>
+          <h1 className="sq-orders-title">Order confirmed</h1>
+          <p className="sq-orders-subtitle">
+            Your order details are shown below.
+          </p>
+          <p className="sq-orders-number">{order.orderNumber}</p>
+          <p className="sq-orders-subtitle">Status: {order.status}</p>
+
+          {(cartCleanup === 'changed' || cartCleanup === 'unavailable') && (
+            <div className="sq-orders-alert" role="alert">
+              Please review your cart. Some items may still be in it.
+            </div>
+          )}
+
+          <div className="sq-orders-row sq-orders-total">
+            <span>Total</span>
+            <strong>{order.total} {order.currency}</strong>
+          </div>
+          <Link
+            className="sq-orders-primary"
+            to={`/orders/${order.id}`}
+          >
+            View order details
+          </Link>
+          <Link className="sq-orders-text-link" to="/orders">
+            View my orders
+          </Link>
+        </div>
       </section>
     );
   }
 
   return (
-    <section>
-      <h1>Checkout</h1>
+    <section className="sq-orders" aria-busy={busy}>
+      <Link className="sq-orders-back" to="/cart">
+        <ArrowLeft size={16} aria-hidden="true" />
+        Back to cart
+      </Link>
 
-      {error && <p role="alert">{error}</p>}
-            {checkingSaved && <p role="status">Checking saved checkout...</p>}
+      <h1 className="sq-orders-title">Checkout</h1>
+      <p className="sq-orders-subtitle">
+        Enter your delivery details and review your order.
+      </p>
 
-            {!checkingSaved && savedAttempt && (
-              <div>
-                <p>
-                  A previous checkout needs confirmation. Retrying may place
-                  the order if it was not created yet.
-                </p>
+      {error && (
+        <div className="sq-orders-alert" role="alert">
+          {error}
+        </div>
+      )}
 
-                <button
-                  type="button"
-                  onClick={retrySavedCheckout}
-                  disabled={busy}
-                >
-                  {busy ? 'Checking...' : 'Retry saved checkout'}
-                </button>
+      {checkingSaved && (
+        <p className="sq-orders-status" role="status">
+          Checking saved checkout...
+        </p>
+      )}
 
-                <p><Link to="/orders">Check my orders</Link></p>
-              </div>
-            )}
-      {loading && <p role="status">Loading your cart...</p>}
+      {!checkingSaved && savedAttempt && (
+        <div className="sq-orders-recovery">
+          <strong>A previous checkout needs confirmation</strong>
+          <p>
+            Retrying may place the order if it was not created yet.
+          </p>
+          <button
+            className="sq-orders-primary"
+            type="button"
+            onClick={retrySavedCheckout}
+            disabled={busy}
+          >
+            {busy ? 'Checking...' : 'Retry saved checkout'}
+          </button>
+          <Link className="sq-orders-text-link" to="/orders">
+            Check my orders
+          </Link>
+        </div>
+      )}
 
-      {!loading && !store && (
-        <>
-          <p>No items were found for this store.</p>
-          <Link to="/cart">Return to cart</Link>
-        </>
+      {loading && (
+        <p className="sq-orders-status" role="status">
+          Loading your cart...
+        </p>
+      )}
+
+      {!loading && !store && !savedAttempt && !checkingSaved && (
+        <div className="sq-orders-card" style={{ marginTop: 24 }}>
+          <h2>No items were found for this store</h2>
+          <Link className="sq-orders-text-link" to="/cart">
+            Return to cart
+          </Link>
+        </div>
       )}
 
       {!loading && !checkingSaved && !savedAttempt && store && (
-          <>
-          <h2>{store.storeName}</h2>
+        <form className="sq-checkout-grid" onSubmit={placeOrder}>
+          <div className="sq-orders-stack">
+            <section className="sq-orders-card">
+              <h2>
+                <span className="sq-orders-step">1</span>
+                Delivery details
+              </h2>
 
-          <ul>
-            {store.items.map((item) => (
-              <li key={item.productId}>
-                {item.title} — {item.quantity} × {item.price}{' '}
-                {store.currency}
-              </li>
-            ))}
-          </ul>
+              <div className="sq-orders-fields">
+                <label className="sq-orders-field" htmlFor="shipping-city">
+                  City
+                  <input
+                    id="shipping-city"
+                    name="city"
+                    autoComplete="address-level2"
+                    placeholder="Enter your city"
+                    value={city}
+                    onChange={(event) => setCity(event.target.value)}
+                    maxLength={80}
+                    disabled={busy}
+                    required
+                  />
+                </label>
 
-          <p>
-            Subtotal: {store.subtotal} {store.currency}
-          </p>
+                <label className="sq-orders-field" htmlFor="shipping-country">
+                  Country code
+                  <input
+                    id="shipping-country"
+                    name="countryCode"
+                    autoComplete="country"
+                    placeholder="PS"
+                    value={countryCode}
+                    onChange={(event) => setCountryCode(event.target.value)}
+                    minLength={2}
+                    maxLength={2}
+                    pattern="[A-Za-z]{2}"
+                    title="Enter a two-letter country code, such as PS"
+                    disabled={busy}
+                    required
+                  />
+                </label>
 
-          <form onSubmit={placeOrder}>
-            <label>
-              City
-              <input
-                value={city}
-                onChange={(event) => setCity(event.target.value)}
-                maxLength={80}
-                required
-              />
-            </label>
+                <label
+                  className="sq-orders-field sq-orders-field-full"
+                  htmlFor="shipping-phone"
+                >
+                  Phone number
+                  <input
+                    id="shipping-phone"
+                    name="phone"
+                    type="tel"
+                    autoComplete="tel"
+                    placeholder="Enter your phone number"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    maxLength={30}
+                    disabled={busy}
+                    required
+                  />
+                </label>
+              </div>
+            </section>
 
-            <label>
-              Country code
-              <input
-                value={countryCode}
-                onChange={(event) => setCountryCode(event.target.value)}
-                minLength={2}
-                maxLength={2}
-                required
-              />
-            </label>
+            <section className="sq-orders-card">
+              <h2>
+                <span className="sq-orders-step">2</span>
+                Payment method
+              </h2>
+              <div className="sq-orders-payment">
+                <Banknote size={24} aria-hidden="true" />
+                <div>
+                  <strong>Cash on delivery</strong>
+                  <p>Pay when your order arrives.</p>
+                </div>
+              </div>
+            </section>
+          </div>
 
-            <label>
-              Phone
-              <input
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-                maxLength={30}
-                required
-              />
-            </label>
+          <aside className="sq-orders-card sq-orders-summary">
+            <h2>Order summary</h2>
+            <p className="sq-orders-store">{store.storeName}</p>
 
-            <p>Payment: Cash on delivery</p>
+            <ul className="sq-orders-lines">
+              {store.items.map((item) => (
+                <li className="sq-orders-line" key={item.productId}>
+                  <span className="sq-orders-line-art">
+                    <Package size={22} aria-hidden="true" />
+                  </span>
+                  <div className="sq-orders-line-name">
+                    {item.title}
+                    <small>
+                      {item.quantity} × {item.price} {store.currency}
+                    </small>
+                  </div>
+                  <span className="sq-orders-line-price">
+                    {item.lineTotal} {store.currency}
+                  </span>
+                </li>
+              ))}
+            </ul>
 
-            <button type="submit" disabled={busy}>
+            <div className="sq-orders-row">
+              <span>Subtotal</span>
+              <strong>{store.subtotal} {store.currency}</strong>
+            </div>
+            <div className="sq-orders-row">
+              <span>Shipping</span>
+              <span>Free</span>
+            </div>
+            <div className="sq-orders-row sq-orders-total">
+              <span>Total</span>
+              <strong>{store.subtotal} {store.currency}</strong>
+            </div>
+
+            <button
+              className="sq-orders-primary"
+              type="submit"
+              disabled={busy}
+            >
+              <Lock size={16} aria-hidden="true" />
               {busy ? 'Placing order...' : 'Place order'}
             </button>
-          </form>
-        </>
+
+            <p className="sq-orders-note">
+              This order contains items from {store.storeName}.
+              Payment is cash on delivery.
+            </p>
+          </aside>
+        </form>
       )}
     </section>
   );
