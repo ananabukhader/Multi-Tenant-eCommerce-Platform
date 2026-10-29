@@ -21,10 +21,27 @@ const toStoreDetail = (row) => ({
   logoUrl: row.logoUrl ?? null,
 });
 
+/** ProductCard from the API contract. Price stays a string ("49.90") to avoid float rounding. */
+const toProductCard = (row) => ({
+  id: row.id,
+  title: row.title,
+  price: row.price,
+  currency: row.currency,
+  category: row.category,
+  inStock: row.stockQty > 0,
+  store: { id: row.storeId, name: row.storeName, slug: row.storeSlug },
+});
+
+/** ProductDetail = ProductCard + { sku, stockQty }. */
+const toProductDetail = (row) => ({ ...toProductCard(row), sku: row.sku, stockQty: row.stockQty });
+
 /**
- * @param {{ storeRepo: ReturnType<typeof import('./store.repository.js').createStoreRepository> }} deps
+ * @param {{
+ *   storeRepo: ReturnType<typeof import('./store.repository.js').createStoreRepository>,
+ *   productRepo: ReturnType<typeof import('./product.repository.js').createProductRepository>,
+ * }} deps
  */
-export function createCatalogService({ storeRepo }) {
+export function createCatalogService({ storeRepo, productRepo }) {
   return {
     async listStores({ limit, cursor }) {
       const rows = await storeRepo.listActive({ limit, afterId: afterIdFrom(cursor) });
@@ -36,6 +53,18 @@ export function createCatalogService({ storeRepo }) {
       const row = await storeRepo.findActiveBySlug(slug);
       if (!row) throw notFound('Store'); // unknown and suspended stores look the same
       return toStoreDetail(row);
+    },
+
+    async listProducts({ category, storeId, limit, cursor }) {
+      const rows = await productRepo.listVisible({ category, storeId, limit, afterId: afterIdFrom(cursor) });
+      const { items, nextCursor } = page(rows, limit, (last) => ({ id: last.id }));
+      return { items: items.map(toProductCard), nextCursor };
+    },
+
+    async getProduct(productId) {
+      const row = await productRepo.findVisibleById(productId);
+      if (!row) throw notFound('Product'); // unknown, inactive and suspended-store products look the same
+      return toProductDetail(row);
     },
   };
 }
