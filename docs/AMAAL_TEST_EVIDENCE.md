@@ -23,13 +23,20 @@ This is a summary of outputs shared in the project chat, not a raw test log.
 
 ## Concurrency evidence
 
-The earlier run was reported as 5 successful checkouts and 15 stock
-rejections from 20 parallel attempts, with final stock 0.
+A new test run on 29 October 2026, run ID 87512d279d0d, produced:
+- 20 parallel checkout attempts with initial stock 5.
+- 5 successful orders and 15 INSUFFICIENT_STOCK responses.
+- 0 unexpected responses and final stock 0.
+- SQL verification: orders 1200038–1200042 each had one item and one payment.
 
-Retained SQL output showed orders 1200022–1200026 each had one item row
-and one payment row. The complete runner output is not attached here.
+Attached records:
+- [Complete runner output](evidence/amaal-concurrency-20261029-193200.txt)
+- [SQL verification](evidence/amaal-concurrency-87512d279d0d-sql.txt)
+
+These checks confirm response counts, final stock and complete successful orders.
+They do not independently check every possible orphan-row condition.
 
 ## Pending
 
 - EXPLAIN on shopdb_full.
-- Complete concurrency log and screenshots if required for submission.
+- Screenshots if required for submission.

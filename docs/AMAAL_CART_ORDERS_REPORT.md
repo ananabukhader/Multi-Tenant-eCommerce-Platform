@@ -24,6 +24,7 @@ Functional tests used the lab dataset in `shopdb`, containing approximately
 
 The implementation does not alter course table definitions or add indexes to them.
 SQL queries use parameters. Checkout obtains tenant and currency values from the selected
+
 store in the database. Order access is restricted through account/customer ownership.
 
 MySQL and Redis were running locally under WSL. Development API tests used
@@ -236,3 +237,17 @@ No index was added for this task.
 - Update the team checklist and include this section in the combined report.
 - Optional behavioral tracking through `track()` is not claimed as completed.
 - Manual fault injection and local tests do not establish correctness under every possible failure.
+
+
+## 12. Attached concurrency evidence
+
+Run 87512d279d0d on 29 October 2026 completed with 5 successful
+checkouts, 15 insufficient-stock responses, 0 unexpected responses
+and final stock 0.
+
+SQL verification confirmed that orders 1200038–1200042 each
+had one item row and one payment row.
+
+- [Complete runner output](evidence/amaal-concurrency-20261029-193200.txt)
+- [SQL verification](evidence/amaal-concurrency-87512d279d0d-sql.txt)
+- [Test evidence summary](AMAAL_TEST_EVIDENCE.md)
