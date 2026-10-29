@@ -2,14 +2,23 @@
 // repositories and services are created once here and injected into each other.
 import { Router } from 'express';
 import { query } from '../../core/db.js';
+import { redis } from '../../core/redis.js';
+import { logger } from '../../core/logger.js';
 import { validate } from '../../core/middleware/validate.js';
 import { createStoreRepository } from './store.repository.js';
 import { createProductRepository } from './product.repository.js';
+import { createCatalogCache } from './catalog.cache.js';
 import { createCatalogService } from './catalog.service.js';
 import { listStoresQuery, storeSlugParams, listProductsQuery, productIdParams } from './schemas.js';
 
 export function createCatalogRouter({ service }) {
   const router = Router();
+
+  router.get('/categories', async (_req, res, next) => {
+    try {
+      res.json({ data: await service.listCategories() });
+    } catch (e) { next(e); }
+  });
 
   router.get('/products', validate({ query: listProductsQuery }), async (req, res, next) => {
     try {
@@ -42,7 +51,8 @@ export function createCatalogRouter({ service }) {
 
 const storeRepo = createStoreRepository({ query });
 const productRepo = createProductRepository({ query });
-const service = createCatalogService({ storeRepo, productRepo });
+const cache = createCatalogCache({ redis, logger });
+const service = createCatalogService({ storeRepo, productRepo, cache });
 
 export const basePath = '/api/catalog';
 export const router = createCatalogRouter({ service });

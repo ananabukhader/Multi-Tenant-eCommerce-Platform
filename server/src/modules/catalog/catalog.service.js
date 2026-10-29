@@ -39,10 +39,21 @@ const toProductDetail = (row) => ({ ...toProductCard(row), sku: row.sku, stockQt
  * @param {{
  *   storeRepo: ReturnType<typeof import('./store.repository.js').createStoreRepository>,
  *   productRepo: ReturnType<typeof import('./product.repository.js').createProductRepository>,
+ *   cache: ReturnType<typeof import('./catalog.cache.js').createCatalogCache>,
  * }} deps
  */
-export function createCatalogService({ storeRepo, productRepo }) {
+export function createCatalogService({ storeRepo, productRepo, cache }) {
   return {
+    /** Read-through cache: Redis first, MySQL on a miss (then stored for 10 minutes). */
+    async listCategories() {
+      const cached = await cache.getCategories();
+      if (cached) return cached;
+      const rows = await productRepo.countByCategory();
+      const categories = rows.map((r) => ({ name: r.name, productCount: Number(r.productCount) }));
+      await cache.setCategories(categories);
+      return categories;
+    },
+
     async listStores({ limit, cursor }) {
       const rows = await storeRepo.listActive({ limit, afterId: afterIdFrom(cursor) });
       const { items, nextCursor } = page(rows, limit, (last) => ({ id: last.id }));

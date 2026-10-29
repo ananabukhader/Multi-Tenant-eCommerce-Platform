@@ -44,5 +44,14 @@ export function createProductRepository({ query }) {
       );
       return rows[0] ?? null;
     },
+
+    /** Number of visible products per category (12 categories in the course data). */
+    async countByCategory() {
+      return query(
+        `SELECT p.category AS name, COUNT(*) AS productCount ${FROM_VISIBLE}
+          GROUP BY p.category
+          ORDER BY p.category`,
+      );
+    },
   };
 }
