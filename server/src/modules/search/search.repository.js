@@ -26,6 +26,18 @@ export function createSearchRepository({ query }) {
       );
     },
 
+    /** ProductCard rows for search hits — only products that are visible right now. */
+    async findCardsByIds(productIds) {
+      if (!productIds.length) return [];
+      return query(
+        `SELECT p.id, p.title, p.price, p.category, p.stock_qty AS stockQty,
+                s.id AS storeId, s.name AS storeName, s.slug AS storeSlug, s.currency
+           ${FROM_PRODUCTS}
+          WHERE p.id IN (?) AND p.is_active = 1 AND COALESCE(ss.status, 'active') = 'active'`,
+        [productIds],
+      );
+    },
+
     /** Specific products, to refresh their documents after a change. */
     async findForIndex(productIds) {
       if (!productIds.length) return [];
