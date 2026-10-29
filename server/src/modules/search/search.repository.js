@@ -38,6 +38,11 @@ export function createSearchRepository({ query }) {
       );
     },
 
+    /** Every product of one store (uses the uq_products_store_sku index prefix). */
+    async findForIndexByStore(storeId) {
+      return query(`SELECT ${INDEX_COLUMNS} ${FROM_PRODUCTS} WHERE p.store_id = ?`, [storeId]);
+    },
+
     /** Specific products, to refresh their documents after a change. */
     async findForIndex(productIds) {
       if (!productIds.length) return [];
