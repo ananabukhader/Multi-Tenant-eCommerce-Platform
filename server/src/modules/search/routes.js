@@ -1,8 +1,5 @@
-// OWNER: Anan — see docs/team/02-anan.md and docs/API_CONTRACT.md
-// Pattern: copy the structure of modules/_example (routes → service → repository).
+// Presentation layer for /api/search (public). The search endpoint is added with the query service.
 import { Router } from 'express';
 
 export const basePath = '/api/search';
 export const router = Router();
-
-// TODO(Anan): implement endpoints from docs/API_CONTRACT.md
