@@ -1,8 +1,8 @@
-// OWNER: Anan — see docs/team/02-anan.md
-import Placeholder from '../../core/Placeholder.jsx';
+import Shell from '../catalog/ui/Shell.jsx';
+import SearchPage from './SearchPage.jsx';
 
 export const routes = [
-  { path: '/search', element: <Placeholder title="Search" owner="Anan" /> },
+  { path: '/search', element: <Shell><SearchPage /></Shell> },
 ];
 
 export const nav = [

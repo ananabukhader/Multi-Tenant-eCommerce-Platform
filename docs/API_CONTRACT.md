@@ -62,6 +62,9 @@ Only `is_active = 1` products of non-suspended stores.
 |---|---|---|---|
 | GET | / | `?q=&category=&storeId=&minPrice=&maxPrice=&page=1&size=20` | `[ProductCard]`, `meta: { total, page, size, suggestions: [string] }` |
 
+`q` is required (1–100 chars). `minPrice`/`maxPrice` compare raw prices; currency conversion is out of scope.
+`page × size` is limited to 10,000 (400 `PAGE_TOO_DEEP`). 503 `SEARCH_UNAVAILABLE` when Elasticsearch is down.
+
 ## Cart (`/api/cart`) — public (guests) and customers
 Guests are identified by an HttpOnly `guest_cart` cookie. When a signed-in customer calls any cart endpoint
 while a `guest_cart` cookie exists, the guest cart is merged and the cookie cleared.
