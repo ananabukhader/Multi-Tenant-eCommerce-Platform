@@ -3,8 +3,8 @@
 **Project:** Souqly — Group 09  
 **Contributor:** Amaal  
 **Course:** Advanced Database Systems (10636415)  
-**Validation dates:** 27–29 October 2026  
-**Status:** Implementation and functional validation completed; full-dataset EXPLAIN pending.
+**Validation dates:** 27–30 October 2026  
+**Status:** Implementation, functional validation and lab-dataset query analysis completed. No full-dataset measurement is claimed.
 
 ## 1. Scope
 
@@ -210,30 +210,54 @@ The team approved this format. It differs from the store-and-timestamp example
 in the schema notes. It uses 80 random bits, but the database does not enforce
 order-number uniqueness; a collision remains theoretically possible.
 
-## 10. Query-plan analysis — pending
+## 10. Query-plan analysis — lab dataset
 
-The required EXPLAIN for a heavy customer's order history on `shopdb_full`
-has not been completed.
+Test date: 30 October 2026.
+Database: shopdb (lab dataset).
+MySQL: 8.0.46-0ubuntu0.24.04.4.
+Customer ID: 1, with 768 orders.
 
-The local `shopdb_full` database was not populated. Loading the full dataset
-was deferred because of limited host-disk space.
+The tested query uses the order-history SELECT and store join,
+with WHERE o.customer_id IN (1), ORDER BY o.id DESC and LIMIT 21.
+The extra row supports a page size of 20 and next-cursor detection.
 
-A plan obtained from `shopdb` must be labelled as a lab-dataset result and
-cannot replace or predict the required full-dataset result.
+### EXPLAIN results
 
-The remaining analysis must record:
-- The exact query and tested customer IDs.
-- Dataset and MySQL version.
-- EXPLAIN output and selected indexes.
-- Estimated or actual rows, sorting and execution time where measured.
-- Interpretation and any limitations.
+- Orders used fk_orders_customer with access type ref.
+- The estimated matching order count was 768.
+- Backward index scan supported descending order ID.
+- No Using filesort was reported.
+- Stores used PRIMARY with access type eq_ref.
+- The tenant condition was checked during the store join.
 
-No index was added for this task.
+### EXPLAIN ANALYZE results
+
+- The query returned 21 rows in approximately 35.3 ms.
+- The reverse customer-index lookup returned 21 order rows.
+- The store primary-key lookup executed 21 times.
+- LIMIT stopped execution after 21 joined rows.
+
+This is one local execution, not an average or a load-test result.
+It covers the first page for one customer, without a status filter.
+Multiple customer IDs, later cursors and other filters may produce
+different execution plans.
+
+### Evidence
+
+- [EXPLAIN output](evidence/amaal-orders-explain-lab.txt)
+- [EXPLAIN ANALYZE output](evidence/amaal-orders-analyze-lab.txt)
+
+No index or schema changes were made.
+
+The analysis used the available shopdb lab dataset.
+No shopdb_full measurement is claimed. The original team checklist
+specified shopdb_full; accepting this lab result as its replacement
+still requires agreement with the team.
 
 ## 11. Remaining work and limitations
 
-- Obtain and document the full-dataset EXPLAIN result.
-- Attach retained raw test output and screenshots to the final submission as required.
+- Confirm with the team whether the documented shopdb lab analysis is sufficient instead of the original shopdb_full checklist item.
+- Concurrency logs and SQL evidence are attached in section 12. Screenshots are optional unless required by the submission instructions.
 - Update the team checklist and include this section in the combined report.
 - Optional behavioral tracking through `track()` is not claimed as completed.
 - Manual fault injection and local tests do not establish correctness under every possible failure.

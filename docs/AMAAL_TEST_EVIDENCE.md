@@ -38,5 +38,20 @@ They do not independently check every possible orphan-row condition.
 
 ## Pending
 
-- EXPLAIN on shopdb_full.
+- Team agreement on using the lab analysis instead of the original full-dataset checklist item.
 - Screenshots if required for submission.
+
+
+## Order-history query analysis
+
+On 30 October 2026, EXPLAIN and EXPLAIN ANALYZE were run on shopdb
+using MySQL 8.0.46-0ubuntu0.24.04.4 for customer 1 (768 orders).
+
+The query returned 21 rows in approximately 35.3 ms in one local run.
+It used fk_orders_customer in reverse order and PRIMARY for stores.
+No Using filesort was reported. No index or schema changes were made.
+
+- [EXPLAIN output](evidence/amaal-orders-explain-lab.txt)
+- [EXPLAIN ANALYZE output](evidence/amaal-orders-analyze-lab.txt)
+
+This is a lab result, not a shopdb_full result or an average benchmark.
