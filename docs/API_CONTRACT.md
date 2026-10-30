@@ -62,6 +62,9 @@ Only `is_active = 1` products of non-suspended stores.
 |---|---|---|---|
 | GET | / | `?q=&category=&storeId=&minPrice=&maxPrice=&page=1&size=20` | `[ProductCard]`, `meta: { total, page, size, suggestions: [string] }` |
 
+`q` is required (1–100 chars). `minPrice`/`maxPrice` compare raw prices; currency conversion is out of scope.
+`page × size` is limited to 10,000 (400 `PAGE_TOO_DEEP`). 503 `SEARCH_UNAVAILABLE` when Elasticsearch is down.
+
 ## Cart (`/api/cart`) — public (guests) and customers
 Guests are identified by an HttpOnly `guest_cart` cookie. When a signed-in customer calls any cart endpoint
 while a `guest_cart` cookie exists, the guest cart is merged and the cookie cleared.
@@ -83,6 +86,25 @@ while a `guest_cart` cookie exists, the guest cart is merged and the cookie clea
 | GET | /mine | `?status=&limit=&cursor=` | `[OrderSummary]` |
 | GET | /:orderId | – | `Order` · 404 if not own |
 | POST | /:orderId/cancel | – | `Order` · 409 `INVALID_STATUS` if not `pending` |
+
+### Checkout idempotency
+
+`POST /api/orders` requires an `Idempotency-Key` header: 1–128 characters
+containing only letters, digits, `.`, `_`, `~`, or `-`. A missing or invalid
+key returns 400 `VALIDATION_ERROR`.
+
+Reuse the same key and checkout body when retrying the same attempt. Reusing
+a key with different checkout details returns 409 `IDEMPOTENCY_KEY_CONFLICT`.
+A concurrent checkout for the same account can return 409 `CHECKOUT_IN_PROGRESS`.
+
+A successful response includes `meta: { cartCleanup }`:
+- `cleaned`: purchased items were removed.
+- `already_cleaned`: cleanup had already completed.
+- `changed`: the cart changed since checkout; review it before ordering again.
+- `unavailable`: cleanup information is unavailable; review the cart.
+
+If cleanup fails after the order is saved, the API can return 503
+`CART_CLEANUP_PENDING`. Retry with the same key and body.
 
 `OrderSummary = { id, orderNumber, store: { id, name }, status, currency, total, itemCount, createdAt }`
 `Order = OrderSummary + { subtotal, shippingFee, discount, items: [{ productId, title, unitPrice, quantity, lineTotal }], shipping: { city, country }, payment: { provider, status } | null }`

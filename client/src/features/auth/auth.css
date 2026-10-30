@@ -8,3 +8,11 @@
 .auth-card button[disabled] { opacity: .6; cursor: wait; }
 .auth-error { background: #fdecea; color: #a12a1f; padding: .6rem .75rem; border-radius: 8px; margin-top: 1rem; font-size: .9rem; }
 .auth-alt { text-align: center; font-size: .9rem; margin-top: 1rem; color: var(--muted); }
+
+.store-switcher { max-width: 480px; }
+.store-switcher ul { list-style: none; margin: 1rem 0 0; padding: 0; }
+.store-switcher li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .65rem 0; border-bottom: 1px solid #e3e6ea; }
+.store-switcher li small { display: block; color: var(--muted); }
+.store-switcher li button { padding: .4rem .8rem; border: 1px solid var(--brand); border-radius: 8px; background: #fff; color: var(--brand); font: inherit; cursor: pointer; }
+.store-switcher li button[disabled] { opacity: .5; cursor: not-allowed; }
+.store-current { color: var(--brand); font-weight: 600; font-size: .9rem; }

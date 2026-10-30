@@ -1,0 +1,80 @@
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=Onest:wght@400;500;600;700&display=swap');
+
+.sq-cart {
+  --cart-ink: #1a1a1f;
+  --cart-muted: #6b6b73;
+  --cart-line: #e8e6e3;
+  --cart-brand: #4c48d8;
+  color: var(--cart-ink);
+  font-family: 'Onest', sans-serif;
+  padding: 32px 0 48px;
+}
+.sq-cart, .sq-cart * { box-sizing: border-box; }
+.sq-cart h1, .sq-cart h2, .sq-cart p { margin: 0; }
+.sq-cart a { text-decoration: none; }
+.sq-cart button, .sq-cart a { -webkit-tap-highlight-color: transparent; }
+.sq-cart button { font: inherit; cursor: pointer; }
+.sq-cart button:disabled { opacity: .45; cursor: not-allowed; }
+.sq-cart :focus-visible { outline: 2px solid var(--cart-brand); outline-offset: 4px; }
+.sq-cart-title {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: clamp(32px, 5vw, 42px);
+  font-weight: 600;
+  letter-spacing: -.035em;
+  line-height: 1.15;
+}
+.sq-cart-subtitle { margin-top: 10px !important; color: var(--cart-muted); font-size: 14px; }
+.sq-cart-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.sq-cart-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; margin-top: 32px; }
+.sq-cart-stores { display: grid; gap: 24px; }
+.sq-cart-card { background: #fff; border: 1px solid var(--cart-line); border-radius: 18px; overflow: hidden; }
+.sq-cart-store-header { display: flex; align-items: center; gap: 10px; padding: 16px 20px; background: #fafaf9; border-bottom: 1px solid var(--cart-line); }
+.sq-cart-store-header h2 { font-size: 14px; font-weight: 600; }
+.sq-cart-store-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: #eef0ff; color: var(--cart-brand); flex-shrink: 0; }
+.sq-cart-items { list-style: none; margin: 0; padding: 0; }
+.sq-cart-item { display: flex; gap: 16px; padding: 20px; }
+.sq-cart-item + .sq-cart-item { border-top: 1px solid var(--cart-line); }
+.sq-cart-product-art { display: grid; place-items: center; width: 96px; height: 96px; flex-shrink: 0; border-radius: 12px; background: #eef0ff; color: #7f82f3; }
+.sq-cart-product-art svg { width: 36px; height: 36px; }
+.sq-cart-item-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.sq-cart-item-top { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
+.sq-cart-product-name { color: var(--cart-ink); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.sq-cart-product-name:hover { color: var(--cart-brand); }
+.sq-cart-price { color: var(--cart-muted); font-size: 13px; margin-top: 6px !important; }
+.sq-cart-line-total { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sq-cart-item-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; }
+.sq-cart-quantity { display: inline-flex; align-items: center; border: 1px solid var(--cart-line); border-radius: 10px; overflow: hidden; }
+.sq-cart-quantity button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; background: #fff; color: var(--cart-ink); }
+.sq-cart-quantity button:hover:not(:disabled) { background: #f5f5f4; }
+.sq-cart-quantity span { min-width: 32px; text-align: center; font-size: 13px; }
+.sq-cart-remove { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--cart-muted); padding: 7px; border-radius: 8px; font-size: 13px !important; }
+.sq-cart-remove:hover:not(:disabled) { background: #fef2f2; color: #dc2626; }
+.sq-cart-summary { position: sticky; top: 24px; align-self: start; padding: 24px; border: 1px solid var(--cart-line); border-radius: 18px; background: #fff; box-shadow: 0 4px 16px -4px rgb(26 26 31 / .06); }
+.sq-cart-summary h2 { font-size: 16px; font-weight: 600; }
+.sq-cart-summary-store { padding: 20px 0; border-bottom: 1px solid var(--cart-line); }
+.sq-cart-summary-store:last-of-type { border-bottom: 0; }
+.sq-cart-summary-name { font-size: 14px; font-weight: 500; margin-bottom: 12px !important; overflow-wrap: anywhere; }
+.sq-cart-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--cart-muted); margin-top: 10px; }
+.sq-cart-row strong { color: var(--cart-ink); font-variant-numeric: tabular-nums; }
+.sq-cart-checkout { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 18px; min-height: 46px; padding: 12px 16px; border-radius: 12px; background: var(--cart-brand); color: #fff !important; font-size: 14px; font-weight: 600; }
+.sq-cart-checkout:hover { background: #3f3bbd; }
+.sq-cart-note { margin-top: 16px !important; color: var(--cart-muted); font-size: 12px; line-height: 1.7; }
+.sq-cart-continue { display: inline-flex; align-items: center; gap: 8px; margin-top: 24px; color: var(--cart-muted); font-size: 14px; }
+.sq-cart-continue:hover { color: var(--cart-ink); }
+.sq-cart-alert { margin-top: 20px; padding: 14px 16px; border: 1px solid #fecaca; border-radius: 12px; background: #fef2f2; color: #991b1b; font-size: 14px; }
+.sq-cart-empty { display: grid; justify-items: center; gap: 16px; padding: 80px 20px; text-align: center; }
+.sq-cart-empty-icon { display: grid; place-items: center; width: 72px; height: 72px; background: #eef0ff; border-radius: 24px; color: var(--cart-brand); }
+.sq-cart-empty h2 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 26px; }
+.sq-cart-empty p { color: var(--cart-muted); font-size: 14px; max-width: 360px; line-height: 1.7; }
+.sq-cart-status { margin-top: 24px !important; color: var(--cart-muted); font-size: 14px; }
+@media (max-width: 900px) {
+  .sq-cart-grid { grid-template-columns: 1fr; gap: 24px; }
+  .sq-cart-summary { position: static; }
+}
+@media (max-width: 540px) {
+  .sq-cart-item { gap: 12px; padding: 16px; }
+  .sq-cart-product-art { width: 64px; height: 64px; }
+  .sq-cart-product-art svg { width: 28px; height: 28px; }
+  .sq-cart-item-top { flex-direction: column; gap: 8px; }
+  .sq-cart-toolbar { align-items: start; }
+}
