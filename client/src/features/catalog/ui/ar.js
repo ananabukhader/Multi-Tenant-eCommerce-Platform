@@ -182,6 +182,7 @@ export const ar = {
   'Search is temporarily unavailable. Please try again in a moment.': 'البحث غير متاح مؤقتاً. حاول بعد قليل.',
   'Only the first 10,000 results can be paged through. Narrow your search.': 'يمكن تصفّح أول 10,000 نتيجة فقط. ضيّق البحث.',
   'Not enough stock for that quantity.': 'الكمية المطلوبة غير متوفرة.',
+  'That is more than one cart can hold for this product.': 'هذه الكمية أكبر من الحد المسموح لهذا المنتج في السلة.',
   'Some of the filters are not valid.': 'بعض الفلاتر غير صحيحة.',
   'Something went wrong. Please try again.': 'حدث خطأ. حاول مرة أخرى.',
   'Could not reach the server. Check that it is running.': 'تعذّر الوصول إلى السيرفر. تأكد أنه يعمل.',

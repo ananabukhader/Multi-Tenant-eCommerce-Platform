@@ -9,6 +9,7 @@ export function errorMessage(err) {
     case 'SEARCH_UNAVAILABLE': return t('Search is temporarily unavailable. Please try again in a moment.');
     case 'PAGE_TOO_DEEP': return t('Only the first 10,000 results can be paged through. Narrow your search.');
     case 'INSUFFICIENT_STOCK': return t('Not enough stock for that quantity.');
+    case 'CART_QUANTITY_LIMIT': return t('That is more than one cart can hold for this product.');
     case 'VALIDATION_ERROR': return t('Some of the filters are not valid.');
     default:
       // No JSON error body (e.g. the dev proxy answering 500/502 because the API is down) = the server is not reachable.
