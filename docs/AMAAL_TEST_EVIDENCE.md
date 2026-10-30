@@ -57,3 +57,24 @@ No Using filesort was reported. No index or schema changes were made.
 This is a lab result, not a shopdb_full result or an average benchmark.
 
 Team decision: on 30 October 2026, the team accepted the shopdb lab analysis instead of the original shopdb_full checklist item.
+
+
+## Cart and order fixes — 30 October 2026
+
+- A suspended-store checkout returned Store not found without leaving
+  the checkout form trapped behind saved-attempt recovery.
+- Switching accounts on order details removed the previous account's
+  details and showed Order not found for the other account.
+- A guest cart write renewed the same cookie from 10:57:16 to 10:57:48 GMT
+  expiry, preserving HttpOnly and SameSite=Lax.
+- Client production build passed after the UI fixes.
+- Two concurrent increment requests returned 200 and final quantity 2.
+- An increment requesting total 6 with stock 5 returned 409.
+- Increment 0 returned 400; rejected requests left quantity unchanged.
+- The isolated test guest cart was cleaned.
+
+[Atomic increment test output](evidence/amaal-cart-increment-20261030.txt)
+
+Frontend integration: the catalogue addToCart helper must switch from
+GET followed by absolute PUT to the new POST increment endpoint.
+That helper belongs to the catalogue feature and has not been changed here.
