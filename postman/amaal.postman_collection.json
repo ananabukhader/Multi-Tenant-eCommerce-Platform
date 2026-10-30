@@ -113,6 +113,27 @@
               ]
             }
           }
+        },
+        {
+          "name": "Increment item quantity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Dev-User",
+                "value": "customer:{{accountId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cart/items/{{productId}}/increment",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 1\n}"
+            }
+          }
         }
       ]
     },

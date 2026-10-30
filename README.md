@@ -18,7 +18,6 @@ server/             Express API — src/core (shared infrastructure), src/module
 client/             React SPA — src/core (shared UI), src/features/<feature>
 db/migrations/      creates the souqly_app database and its tables
 docs/               API reference (API_CONTRACT.md) and course schema summary (schema.sql)
-souqly/             early UI prototype (standalone, mock data)
 docker-compose.yml  Redis, Elasticsearch and Kibana for local development
 ```
 
@@ -34,6 +33,8 @@ docker-compose.yml  Redis, Elasticsearch and Kibana for local development
 # 1. Database — once, as the admin user
 mysql -u db102 -p < db/migrations/000_create_souqly_app.sql
 mysql -u db102 -p souqly_app < db/migrations/001_souqly_app_tables.sql
+mysql -u db102 -p souqly_app < db/migrations/002_checkout_idempotency.sql
+mysql -u db102 -p souqly_app < db/migrations/003_checkout_cart_cleanup.sql
 
 # 2. Redis (+ Elasticsearch/Kibana) — or run redis-server locally
 docker compose up -d
@@ -50,6 +51,10 @@ cd ../client
 npm install
 npm run dev                   # http://localhost:5173 (proxies /api to :4000)
 ```
+Apply migrations in order. For an existing database, run only missing migrations.
+Migration 003 is not repeatable: do not rerun it if `cart_revision` and
+`purchased_items` already exist in `souqly_app.checkout_idempotency`.
+
 On Windows with MySQL/Redis inside WSL, use `127.0.0.1` instead of `localhost` in `server/.env`.
 Kibana: http://localhost:5601 · Elasticsearch: http://localhost:9200
 

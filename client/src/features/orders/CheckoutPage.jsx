@@ -134,7 +134,15 @@ async function getCheckoutStorageKey() {
    } catch (err) {
 if (
   storageKey &&
-  (err.status === 400 || err.code === 'INSUFFICIENT_STOCK')
+  (
+    err.status === 400 ||
+    err.code === 'INSUFFICIENT_STOCK' ||
+    (
+      err.status === 404 &&
+      err.code === 'NOT_FOUND' &&
+      err.message === 'Store not found'
+    )
+  )
 ) {           sessionStorage.removeItem(storageKey);
            setSavedAttempt(null);
          }
@@ -178,7 +186,15 @@ const { data, meta } = await submitOrder(
   } catch (err) {
 if (
   storageKey &&
-  (err.status === 400 || err.code === 'INSUFFICIENT_STOCK')
+  (
+    err.status === 400 ||
+    err.code === 'INSUFFICIENT_STOCK' ||
+    (
+      err.status === 404 &&
+      err.code === 'NOT_FOUND' &&
+      err.message === 'Store not found'
+    )
+  )
 ) {            sessionStorage.removeItem(storageKey);
             setSavedAttempt(null);
           }
@@ -200,7 +216,7 @@ if (
           <div className="sq-orders-success-icon">
             <CheckCircle2 size={36} aria-hidden="true" />
           </div>
-          <h1 className="sq-orders-title">Order confirmed</h1>
+          <h1 className="sq-orders-title">Order details</h1>
           <p className="sq-orders-subtitle">
             Your order details are shown below.
           </p>

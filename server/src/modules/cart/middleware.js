@@ -51,6 +51,18 @@ const MERGE_CART_SCRIPT = `
   return 1
 `;
 
+export function refreshGuestCartCookie(req, res) {
+  if (req.user || !req.cartKey?.startsWith('cart:g:')) return;
+
+  const guestId = req.cartKey.slice('cart:g:'.length);
+  if (!UUID_PATTERN.test(guestId)) return;
+
+  res.cookie('guest_cart', guestId, {
+    ...cookieOptions,
+    maxAge: SEVEN_DAYS_MS,
+  });
+}
+
 export async function identifyCart(req, res, next) {
   try {
     const guestId = req.cookies?.guest_cart;
