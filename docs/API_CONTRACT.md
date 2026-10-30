@@ -73,6 +73,7 @@ while a `guest_cart` cookie exists, the guest cart is merged and the cookie clea
 |---|---|---|---|
 | GET | / | – | `Cart` |
 | PUT | /items/:productId | `{ quantity }` (≥1, absolute value) | `Cart` · 404 product not found/inactive · 409 `INSUFFICIENT_STOCK` |
+| POST | /items/:productId/increment | `{ quantity }` (positive increment, 1–65535) | `Cart` · 404 unavailable product · 409 `INSUFFICIENT_STOCK` or `CART_QUANTITY_LIMIT` |
 | DELETE | /items/:productId | – | `Cart` |
 | DELETE | / | – | 204 |
 
@@ -129,3 +130,15 @@ Everything is scoped to the session's tenant and active store.
 
 `anchor` defaults to today; the course dataset ends on `2026-09-12`.
 Revenue counts statuses `paid, fulfilled, shipped, delivered` (`REVENUE_STATUSES` in `server/src/core/orderStatus.js`).
+
+
+### Atomic cart increments
+
+POST /api/cart/items/:productId/increment adds quantity to the current
+quantity atomically in Redis. PUT continues to set an absolute quantity.
+The resulting quantity must not exceed 65535 or the stock read from MySQL.
+Adding to a cart does not reserve stock; checkout validates it again.
+
+Successful mutations refresh the cart TTL, revision and guest cookie.
+Increment requests are not idempotent: do not automatically retry after
+an unknown network outcome; read the cart first.

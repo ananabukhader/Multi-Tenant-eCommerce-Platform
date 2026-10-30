@@ -124,3 +124,62 @@ export async function clearCart(cartKey) {
     })
     .exec();
 }
+
+const INCREMENT_CART_ITEM = `
+  local current = tonumber(redis.call('HGET', KEYS[1], ARGV[1]) or '0')
+  local increment = tonumber(ARGV[2])
+  local stock = tonumber(ARGV[3])
+
+  if not current or current < 0 or current ~= math.floor(current) then
+    return {-1, 0}
+  end
+
+  local quantity = current + increment
+
+  if quantity > 65535 then
+    return {-1, quantity}
+  end
+
+  if quantity > stock then
+    return {0, quantity}
+  end
+
+  redis.call('HINCRBY', KEYS[1], ARGV[1], increment)
+  redis.call('EXPIRE', KEYS[1], ARGV[4])
+  redis.call('SET', KEYS[2], ARGV[5], 'EX', ARGV[4])
+
+  return {1, quantity}
+`;
+
+export async function incrementCartItem(cartKey, productId, quantity) {
+  const product = await findAvailableProduct(productId);
+  if (!product) throw notFound('Product');
+
+  const [result, requested] = await redis.eval(INCREMENT_CART_ITEM, {
+    keys: [cartKey, `${cartKey}:revision`],
+    arguments: [
+      String(productId),
+      String(quantity),
+      String(product.stockQty),
+      String(CART_TTL_SECONDS),
+      randomUUID(),
+    ],
+  });
+
+  if (result === -1) {
+    throw conflict(
+      'CART_QUANTITY_LIMIT',
+      'Cart quantity is invalid or exceeds the allowed limit',
+    );
+  }
+
+  if (result === 0) {
+    throw conflict(
+      'INSUFFICIENT_STOCK',
+      'Requested quantity exceeds available stock',
+      [{ productId, requested, available: product.stockQty }],
+    );
+  }
+
+  return getCart(cartKey);
+}

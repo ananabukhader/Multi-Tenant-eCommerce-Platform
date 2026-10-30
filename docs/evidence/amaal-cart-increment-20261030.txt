@@ -1,0 +1,6 @@
+Concurrent response statuses: [200, 200]
+Final quantity: 2 (expected 2)
+Excess stock: 409 {'error': {'code': 'INSUFFICIENT_STOCK', 'message': 'Requested quantity exceeds available stock', 'details': [{'productId': 12020, 'requested': 6, 'available': 5}]}}
+Invalid increment: 400 {'error': {'code': 'VALIDATION_ERROR', 'message': 'Invalid input', 'details': [{'code': 'too_small', 'minimum': 1, 'type': 'number', 'inclusive': True, 'exact': False, 'message': 'Number must be greater than or equal to 1', 'path': ['quantity']}]}}
+PASS: concurrent increments and rejected writes.
+Test guest cart cleaned.
