@@ -1,8 +1,67 @@
-// OWNER: Amal — see docs/team/03-amal.md and docs/API_CONTRACT.md
-// Pattern: copy the structure of modules/_example (routes → service → repository).
 import { Router } from 'express';
+import { identifyCart } from './middleware.js';
+import { validate } from '../../core/middleware/validate.js';
+import { productParams, quantityBody } from './schemas.js';
+import {
+  getCart,
+  setCartItem,
+  removeCartItem,
+  clearCart,
+} from './service.js';
 
 export const basePath = '/api/cart';
 export const router = Router();
 
-// TODO(Amal): implement endpoints from docs/API_CONTRACT.md
+router.use(identifyCart);
+
+router.get('/', async (req, res, next) => {
+  try {
+    res.json({ data: await getCart(req.cartKey) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put(
+  '/items/:productId',
+  validate({ params: productParams, body: quantityBody }),
+  async (req, res, next) => {
+    try {
+      const cart = await setCartItem(
+        req.cartKey,
+        req.params.productId,
+        req.body.quantity,
+      );
+
+      res.json({ data: cart });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.delete(
+  '/items/:productId',
+  validate({ params: productParams }),
+  async (req, res, next) => {
+    try {
+      const cart = await removeCartItem(
+        req.cartKey,
+        req.params.productId,
+      );
+
+      res.json({ data: cart });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.delete('/', async (req, res, next) => {
+  try {
+    await clearCart(req.cartKey);
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});

@@ -1,0 +1,53 @@
+Test run: 87512d279d0d
+Created test account: 248 (concurrency-87512d279d0d-1@example.com)
+Created test account: 249 (concurrency-87512d279d0d-2@example.com)
+Created test account: 250 (concurrency-87512d279d0d-3@example.com)
+Created test account: 251 (concurrency-87512d279d0d-4@example.com)
+Created test account: 252 (concurrency-87512d279d0d-5@example.com)
+Created test account: 253 (concurrency-87512d279d0d-6@example.com)
+Created test account: 254 (concurrency-87512d279d0d-7@example.com)
+Created test account: 255 (concurrency-87512d279d0d-8@example.com)
+Created test account: 256 (concurrency-87512d279d0d-9@example.com)
+Created test account: 257 (concurrency-87512d279d0d-10@example.com)
+Created test account: 258 (concurrency-87512d279d0d-11@example.com)
+Created test account: 259 (concurrency-87512d279d0d-12@example.com)
+Created test account: 260 (concurrency-87512d279d0d-13@example.com)
+Created test account: 261 (concurrency-87512d279d0d-14@example.com)
+Created test account: 262 (concurrency-87512d279d0d-15@example.com)
+Created test account: 263 (concurrency-87512d279d0d-16@example.com)
+Created test account: 264 (concurrency-87512d279d0d-17@example.com)
+Created test account: 265 (concurrency-87512d279d0d-18@example.com)
+Created test account: 266 (concurrency-87512d279d0d-19@example.com)
+Created test account: 267 (concurrency-87512d279d0d-20@example.com)
+All carts prepared. Starting concurrent checkouts...
+┌─────────┬───────────┬────────┬─────────┬──────────────────────┐
+│ (index) │ accountId │ status │ orderId │ error                │
+├─────────┼───────────┼────────┼─────────┼──────────────────────┤
+│ 0       │ 248       │ 201    │ 1200038 │ ''                   │
+│ 1       │ 249       │ 201    │ 1200039 │ ''                   │
+│ 2       │ 250       │ 201    │ 1200042 │ ''                   │
+│ 3       │ 251       │ 201    │ 1200040 │ ''                   │
+│ 4       │ 252       │ 409    │ null    │ 'INSUFFICIENT_STOCK' │
+│ 5       │ 253       │ 409    │ null    │ 'INSUFFICIENT_STOCK' │
+│ 6       │ 254       │ 201    │ 1200041 │ ''                   │
+│ 7       │ 255       │ 409    │ null    │ 'INSUFFICIENT_STOCK' │
+│ 8       │ 256       │ 409    │ null    │ 'INSUFFICIENT_STOCK' │
+│ 9       │ 257       │ 409    │ null    │ 'INSUFFICIENT_STOCK' │
+│ 10      │ 258       │ 409    │ null    │ 'INSUFFICIENT_STOCK' │
+│ 11      │ 259       │ 409    │ null    │ 'INSUFFICIENT_STOCK' │
+│ 12      │ 260       │ 409    │ null    │ 'INSUFFICIENT_STOCK' │
+│ 13      │ 261       │ 409    │ null    │ 'INSUFFICIENT_STOCK' │
+│ 14      │ 262       │ 409    │ null    │ 'INSUFFICIENT_STOCK' │
+│ 15      │ 263       │ 409    │ null    │ 'INSUFFICIENT_STOCK' │
+│ 16      │ 264       │ 409    │ null    │ 'INSUFFICIENT_STOCK' │
+│ 17      │ 265       │ 409    │ null    │ 'INSUFFICIENT_STOCK' │
+│ 18      │ 266       │ 409    │ null    │ 'INSUFFICIENT_STOCK' │
+│ 19      │ 267       │ 409    │ null    │ 'INSUFFICIENT_STOCK' │
+└─────────┴───────────┴────────┴─────────┴──────────────────────┘
+{
+  successfulOrders: 5,
+  insufficientStock: 15,
+  unexpectedResponses: 0,
+  remainingStock: 0
+}
+Concurrency response and stock checks passed.

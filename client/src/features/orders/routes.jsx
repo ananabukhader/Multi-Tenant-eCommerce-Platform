@@ -1,9 +1,23 @@
-// OWNER: Amal — see docs/team/03-amal.md
-import Placeholder from '../../core/Placeholder.jsx';
+import CheckoutPage from './CheckoutPage.jsx';
+import OrdersPage from './OrdersPage.jsx';
+import OrderDetailsPage from './OrderDetailsPage.jsx';
 
 export const routes = [
-  { path: '/orders', element: <Placeholder title="My orders" owner="Amal" />, roles: ['customer'] },
-  { path: '/checkout/:storeId', element: <Placeholder title="Checkout" owner="Amal" />, roles: ['customer'] },
+  {
+    path: '/orders',
+    element: <OrdersPage />,
+    roles: ['customer'],
+  },
+  {
+    path: '/orders/:orderId',
+    element: <OrderDetailsPage />,
+    roles: ['customer'],
+  },
+  {
+    path: '/checkout/:storeId',
+    element: <CheckoutPage />,
+    roles: ['customer'],
+  },
 ];
 
 export const nav = [
