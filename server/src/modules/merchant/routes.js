@@ -27,3 +27,48 @@ router.get('/store', wrap(async (req, res) => {
 router.put('/store', validate({ body: storeBody }), wrap(async (req, res) => {
   res.json({ data: await service.updateStore(req.tenantId, req.storeId, req.body) });
 }));
+
+// ---- UC-11 Products ------------------------------------------------------
+import * as products from './products.service.js';
+
+const idParam = z.object({ productId: z.coerce.number().int().positive() });
+const bool = z.enum(['true', 'false']).transform((v) => v === 'true');
+const listQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  category: z.string().trim().max(60).optional(),
+  active: bool.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  cursor: z.string().max(200).optional(),
+});
+const newProduct = z.object({
+  sku: z.string().trim().min(1).max(40),
+  title: z.string().trim().min(1).max(200),
+  category: z.string().trim().min(1).max(60),
+  price: z.coerce.number().positive().max(99999999),
+});
+const createBody = newProduct.extend({ stockQty: z.coerce.number().int().min(0).default(0) });
+
+router.get('/products', validate({ query: listQuery }), wrap(async (req, res) => {
+  const r = await products.listProducts(req.tenantId, req.storeId, req.validQuery);
+  res.json({ data: r.items, nextCursor: r.nextCursor });
+}));
+
+router.post('/products', validate({ body: createBody }), wrap(async (req, res) => {
+  res.status(201).json({ data: await products.createProduct(req.tenantId, req.storeId, req.body) });
+}));
+
+router.put('/products/:productId', validate({ params: idParam, body: newProduct }), wrap(async (req, res) => {
+  res.json({ data: await products.editProduct(req.tenantId, req.storeId, req.params.productId, req.body) });
+}));
+
+router.patch('/products/:productId/active', validate({ params: idParam, body: z.object({ active: z.boolean() }) }), wrap(async (req, res) => {
+  res.json({ data: await products.toggleActive(req.tenantId, req.storeId, req.params.productId, req.body.active) });
+}));
+
+router.patch('/products/:productId/stock', validate({ params: idParam, body: z.object({ stockQty: z.coerce.number().int().min(0) }) }), wrap(async (req, res) => {
+  res.json({ data: await products.updateStock(req.tenantId, req.storeId, req.params.productId, req.body.stockQty) });
+}));
+
+router.get('/inventory/low-stock', validate({ query: z.object({ threshold: z.coerce.number().int().min(0).default(5) }) }), wrap(async (req, res) => {
+  res.json({ data: await products.getLowStock(req.tenantId, req.storeId, req.validQuery.threshold) });
+}));
