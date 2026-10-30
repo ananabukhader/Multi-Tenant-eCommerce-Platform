@@ -72,3 +72,28 @@ router.patch('/products/:productId/stock', validate({ params: idParam, body: z.o
 router.get('/inventory/low-stock', validate({ query: z.object({ threshold: z.coerce.number().int().min(0).default(5) }) }), wrap(async (req, res) => {
   res.json({ data: await products.getLowStock(req.tenantId, req.storeId, req.validQuery.threshold) });
 }));
+
+// ---- UC-13 Orders --------------------------------------------------------
+import * as orders from './orders.service.js';
+import { isValidStatus } from '../../core/orderStatus.js';
+
+const orderParam = z.object({ orderId: z.coerce.number().int().positive() });
+const statusEnum = z.string().refine(isValidStatus, 'Invalid status');
+const ordersQuery = z.object({
+  status: statusEnum.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  cursor: z.string().max(200).optional(),
+});
+
+router.get('/orders', validate({ query: ordersQuery }), wrap(async (req, res) => {
+  const r = await orders.listOrders(req.tenantId, req.storeId, req.validQuery);
+  res.json({ data: r.items, nextCursor: r.nextCursor });
+}));
+
+router.get('/orders/:orderId', validate({ params: orderParam }), wrap(async (req, res) => {
+  res.json({ data: await orders.getOrder(req.tenantId, req.storeId, req.params.orderId) });
+}));
+
+router.patch('/orders/:orderId/status', validate({ params: orderParam, body: z.object({ status: statusEnum }) }), wrap(async (req, res) => {
+  res.json({ data: await orders.changeStatus(req.tenantId, req.storeId, req.params.orderId, req.body.status) });
+}));
