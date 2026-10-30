@@ -38,8 +38,8 @@ They do not independently check every possible orphan-row condition.
 
 ## Pending
 
-- Team agreement on using the lab analysis instead of the original full-dataset checklist item.
-- Screenshots if required for submission.
+- Screenshots are optional unless required by the final submission instructions.
+
 
 
 ## Order-history query analysis
@@ -55,3 +55,5 @@ No Using filesort was reported. No index or schema changes were made.
 - [EXPLAIN ANALYZE output](evidence/amaal-orders-analyze-lab.txt)
 
 This is a lab result, not a shopdb_full result or an average benchmark.
+
+Team decision: on 30 October 2026, the team accepted the shopdb lab analysis instead of the original shopdb_full checklist item.

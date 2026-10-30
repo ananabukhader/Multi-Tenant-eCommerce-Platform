@@ -251,12 +251,12 @@ No index or schema changes were made.
 
 The analysis used the available shopdb lab dataset.
 No shopdb_full measurement is claimed. The original team checklist
-specified shopdb_full; accepting this lab result as its replacement
-still requires agreement with the team.
+specified shopdb_full; on 30 October 2026, the team agreed to accept
+this shopdb lab analysis instead. No full-dataset result is claimed.
 
 ## 11. Remaining work and limitations
 
-- Confirm with the team whether the documented shopdb lab analysis is sufficient instead of the original shopdb_full checklist item.
+- The team approved using the documented shopdb lab analysis instead of the original shopdb_full checklist item on 30 October 2026.
 - Concurrency logs and SQL evidence are attached in section 12. Screenshots are optional unless required by the submission instructions.
 - Update the team checklist and include this section in the combined report.
 - Optional behavioral tracking through `track()` is not claimed as completed.
