@@ -97,3 +97,18 @@ router.get('/orders/:orderId', validate({ params: orderParam }), wrap(async (req
 router.patch('/orders/:orderId/status', validate({ params: orderParam, body: z.object({ status: statusEnum }) }), wrap(async (req, res) => {
   res.json({ data: await orders.changeStatus(req.tenantId, req.storeId, req.params.orderId, req.body.status) });
 }));
+
+// ---- UC-14 Sales dashboard ----------------------------------------------
+import * as sales from './sales.service.js';
+
+const salesQuery = z.object({
+  period: z.enum(['day', 'week', 'month']).default('week'),
+  anchor: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).default(() => new Date().toISOString().slice(0, 10)),
+});
+
+router.get('/sales', validate({ query: salesQuery }), wrap(async (req, res) => {
+  const { period, anchor } = req.validQuery;
+  const r = await sales.getSales(req.tenantId, req.storeId, period, anchor);
+  res.set('X-Cache', r.cached ? 'HIT' : 'MISS');
+  res.json({ data: r.data });
+}));
