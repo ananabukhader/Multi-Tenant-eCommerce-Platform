@@ -1,0 +1,36 @@
+.m-shell { max-width: 960px; margin: 0 auto; }
+.m-tabs { display: flex; gap: 8px; margin: 12px 0 20px; border-bottom: 1px solid #ddd; }
+.m-tabs a { padding: 8px 14px; text-decoration: none; color: #333; border-bottom: 2px solid transparent; }
+.m-tabs a.active { border-bottom-color: #1d4e63; font-weight: 600; }
+.m-muted { color: #666; }
+.m-form { display: grid; gap: 12px; max-width: 520px; }
+.m-form label { display: grid; gap: 4px; font-size: 14px; }
+.m-form input, .m-form textarea, .m-form select { padding: 8px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
+.m-form button { padding: 10px; border: 0; border-radius: 6px; background: #1d4e63; color: #fff; cursor: pointer; }
+.m-form button:disabled { opacity: 0.6; cursor: default; }
+.m-msg { padding: 8px 10px; border-radius: 6px; }
+.m-ok { background: #e6f4ea; color: #1e6b34; }
+.m-error { background: #fdecea; color: #b3261e; }
+
+.m-toolbar { display: flex; justify-content: space-between; align-items: center; }
+.m-toolbar button, .m-row button, .m-filters button, .m-actions button, .m-stock button { padding: 6px 12px; border: 0; border-radius: 6px; background: #1d4e63; color: #fff; cursor: pointer; }
+button.m-secondary { background: #e3e8ec; color: #1d4e63; }
+.m-card { padding: 16px; border: 1px solid #ddd; border-radius: 8px; background: #fff; margin: 12px 0; }
+.m-row { display: flex; gap: 8px; }
+.m-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.m-filters input, .m-filters select, .m-stock input { padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
+.m-table { width: 100%; border-collapse: collapse; background: #fff; margin-bottom: 12px; }
+.m-table th, .m-table td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; font-size: 14px; }
+.m-table tr.m-off td { color: #999; }
+.m-actions { display: flex; gap: 6px; }
+.m-stock { display: flex; gap: 6px; align-items: center; }
+.m-stock input { width: 70px; }
+.m-low { padding-left: 18px; }
+
+button.m-danger { background: #b3261e; }
+.m-row { flex-wrap: wrap; }
+.m-toolbar select { padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; font: inherit; }
+.m-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }
+.m-kpi { display: grid; gap: 4px; padding: 14px; border: 1px solid #ddd; border-radius: 8px; background: #fff; }
+.m-kpi strong { font-size: 22px; }
+.m-chart { width: 100%; max-width: 720px; height: auto; background: #fff; border: 1px solid #eee; border-radius: 8px; }

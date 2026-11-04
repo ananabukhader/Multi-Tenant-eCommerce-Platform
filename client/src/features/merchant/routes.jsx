@@ -1,8 +1,8 @@
 // OWNER: Noor — see docs/team/04-noor.md
-import Placeholder from '../../core/Placeholder.jsx';
+import MerchantApp from './MerchantApp.jsx';
 
 export const routes = [
-  { path: '/merchant/*', element: <Placeholder title="Merchant dashboard" owner="Noor" />, roles: ['merchant'] },
+  { path: '/merchant/*', element: <MerchantApp />, roles: ['merchant'] },
 ];
 
 export const nav = [
