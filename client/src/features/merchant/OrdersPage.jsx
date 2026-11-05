@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { getOrder, listOrders, setOrderStatus } from './merchantApi.js';
 
 const STATUSES = ['pending', 'paid', 'fulfilled', 'shipped', 'delivered', 'cancelled', 'refunded'];
@@ -20,7 +20,7 @@ function OrderDetail({ id, onChanged, onClose }) {
     try {
       await setOrderStatus(id, status);
       await load();
-      onChanged();
+      onChanged(status);
     } catch (e) {
       setErr(e.code === 'INVALID_TRANSITION' ? 'This status change is not allowed.' : e.message);
     } finally {
@@ -107,7 +107,6 @@ export default function OrdersPage() {
       </div>
 
       {err && <p className="m-msg m-error">{err}</p>}
-      {selected && <OrderDetail id={selected} onChanged={() => fetchPage(null)} onClose={() => setSelected(null)} />}
 
       <table className="m-table">
         <thead>
@@ -115,15 +114,32 @@ export default function OrdersPage() {
         </thead>
         <tbody>
           {items.map((o) => (
-            <tr key={o.id}>
-              <td>{o.orderNumber}</td>
-              <td>{o.customer.name}</td>
-              <td>{o.itemCount}</td>
-              <td>{o.total} {o.currency}</td>
-              <td>{label(o.status)}</td>
-              <td>{String(o.createdAt).slice(0, 10)}</td>
-              <td><button type="button" onClick={() => setSelected(o.id)}>View</button></td>
-            </tr>
+            <Fragment key={o.id}>
+              <tr className={selected === o.id ? 'm-open' : ''}>
+                <td>{o.orderNumber}</td>
+                <td>{o.customer.name}</td>
+                <td>{o.itemCount}</td>
+                <td>{o.total} {o.currency}</td>
+                <td>{label(o.status)}</td>
+                <td>{String(o.createdAt).slice(0, 10)}</td>
+                <td>
+                  <button type="button" onClick={() => setSelected(selected === o.id ? null : o.id)}>
+                    {selected === o.id ? 'Hide' : 'View'}
+                  </button>
+                </td>
+              </tr>
+              {selected === o.id && (
+                <tr className="m-detail-row">
+                  <td colSpan="7">
+                    <OrderDetail
+                      id={o.id}
+                      onChanged={(s) => setItems((prev) => prev.map((x) => (x.id === o.id ? { ...x, status: s } : x)))}
+                      onClose={() => setSelected(null)}
+                    />
+                  </td>
+                </tr>
+              )}
+            </Fragment>
           ))}
           {!loading && items.length === 0 && <tr><td colSpan="7">No orders found.</td></tr>}
         </tbody>
