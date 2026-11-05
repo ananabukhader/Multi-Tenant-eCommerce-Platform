@@ -4,17 +4,39 @@ import { getOrder, listOrders, setOrderStatus } from './merchantApi.js';
 const STATUSES = ['pending', 'paid', 'fulfilled', 'shipped', 'delivered', 'cancelled', 'refunded'];
 const label = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
+function ConfirmDialog({ title, text, confirmLabel, cancelLabel, onConfirm, onCancel }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onCancel(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onCancel]);
+
+  return (
+    <div className="m-overlay" onClick={onCancel}>
+      <div className="m-dialog" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <h3>{title}</h3>
+        <p className="m-muted">{text}</p>
+        <div className="m-row m-dialog-actions">
+          <button type="button" className="m-secondary" onClick={onCancel} autoFocus>{cancelLabel}</button>
+          <button type="button" className="m-danger" onClick={onConfirm}>{confirmLabel}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function OrderDetail({ id, onChanged, onClose }) {
   const [o, setO] = useState(null);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   const load = useCallback(() => {
     getOrder(id).then((r) => setO(r.data)).catch((e) => setErr(e.message));
   }, [id]);
   useEffect(() => { setO(null); setErr(null); load(); }, [load]);
 
-  const move = async (status) => {
+  const doMove = async (status) => {
     setBusy(true);
     setErr(null);
     try {
@@ -28,10 +50,25 @@ function OrderDetail({ id, onChanged, onClose }) {
     }
   };
 
+  const move = (status) => {
+    if (status === 'cancelled') { setConfirming(true); return; }
+    doMove(status);
+  };
+
   if (!o) return <div className="m-card">{err ? <p className="m-msg m-error">{err}</p> : 'Loading…'}</div>;
 
   return (
     <div className="m-card">
+      {confirming && (
+        <ConfirmDialog
+          title="Cancel this order?"
+          text={`Order ${o.orderNumber} will be cancelled and its items returned to stock. This cannot be undone.`}
+          confirmLabel="Yes, cancel order"
+          cancelLabel="Keep order"
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => { setConfirming(false); doMove('cancelled'); }}
+        />
+      )}
       <div className="m-toolbar">
         <h3>Order {o.orderNumber}</h3>
         <button type="button" className="m-secondary" onClick={onClose}>Close</button>

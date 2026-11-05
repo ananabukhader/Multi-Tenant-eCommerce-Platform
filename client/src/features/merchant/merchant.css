@@ -146,3 +146,9 @@
 .m-table tr.m-open td { background: var(--m-brand-50); }
 .m-detail-row td { background: var(--m-canvas); padding: 16px; }
 .m-detail-row .m-card { margin: 0; box-shadow: none; }
+
+.m-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgb(26 26 31 / 0.5); }
+.m-dialog { width: 100%; max-width: 420px; padding: 24px; border-radius: 18px; background: var(--m-surface); box-shadow: 0 24px 64px -16px rgb(26 26 31 / 0.4); }
+.m-dialog h3 { margin: 0 0 8px; font-size: 20px; }
+.m-dialog p { margin: 0 0 20px; }
+.m-dialog-actions { justify-content: flex-end; }
