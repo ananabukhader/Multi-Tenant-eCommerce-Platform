@@ -41,7 +41,7 @@ Verified:
 - The full chain `pending → paid → fulfilled → shipped → delivered` works.
 - Cancelling an order restored stock: product 74 went 0 → 1 and product 420 went 530 → 531.
 
-**Not verified:** the `delivered → captured` payment update. The orders I tested are course data and have no `cod` payment row, so there was nothing to capture. It needs an order created through Amal's checkout.
+**Payment capture verified:** the orders used in the tests above are course data and have no `cod` payment row, so this was checked separately with a real order. A customer account placed an order through the storefront checkout (order 1200001, cash on delivery, 274.83 ILS): the database showed `pending` with a `cod` payment `authorized`. As the merchant I moved it through `paid → fulfilled → shipped → delivered`; afterwards the database showed `delivered` and the `cod` payment `captured` with the same amount.
 
 ## 4. Correctness of the sales numbers
 
@@ -122,7 +122,6 @@ Most API checks used the development header `X-Dev-User`; the real login was tes
 
 ## 7. Limitations and what was not done
 
-- `delivered → captured` payment update not verified (section 3).
 - The new index was tested only on a copy, not on `shopdb`.
 - The merchant module does not use Elasticsearch or Kibana; it emits `product.changed` and `stock.changed` events for the search and catalogue modules.
 - No product images and no product description (the course schema has none).
@@ -130,5 +129,4 @@ Most API checks used the development header `X-Dev-User`; the real login was tes
 
 ## 8. Next steps
 
-1. Verify the payment capture with an order created through checkout.
-2. When indexes are allowed, add the migration from 5.4 and repeat the three sales queries with EXPLAIN ANALYZE on `shopdb`.
+1. When indexes are allowed, add the migration from 5.4 and repeat the three sales queries with EXPLAIN ANALYZE on `shopdb`.
