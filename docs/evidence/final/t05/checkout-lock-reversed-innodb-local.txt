@@ -1,0 +1,92 @@
+LATEST DETECTED DEADLOCK
+------------------------
+2026-12-17 13:56:41 135128392263360
+*** (1) TRANSACTION:
+TRANSACTION 20198, ACTIVE 0 sec starting index read
+mysql tables in use 1, locked 1
+LOCK WAIT 3 lock struct(s), heap size 1128, 2 row lock(s)
+MySQL thread id 55, OS thread handle 135128598779584, query id 60007 localhost 127.0.0.1 app statistics
+SELECT id, title, price, stock_qty AS stockQty
+  FROM shopdb.products
+  WHERE id IN (2) AND tenant_id = 1 AND store_id = 1 AND is_active = 1
+  FOR UPDATE
+
+*** (1) HOLDS THE LOCK(S):
+RECORD LOCKS space id 4 page no 6 n bits 232 index PRIMARY of table `shopdb`.`products` trx id 20198 lock_mode X locks rec but not gap
+Record lock, heap no 2 PHYSICAL RECORD: n_fields 12; compact format; info bits 0
+ 0: len 8; hex 0000000000000001; asc         ;;
+ 1: len 6; hex 00000000241f; asc     $ ;;
+ 2: len 7; hex 020000010c05b7; asc        ;;
+ 3: len 4; hex 00000001; asc     ;;
+ 4: len 4; hex 00000001; asc     ;;
+ 5: len 13; hex 534b552d3030312d3030303031; asc SKU-001-00001;;
+ 6: len 25; hex 56696e746167652053696c6b205761746572696e672043616e; asc Vintage Silk Watering Can;;
+ 7: len 6; hex 47617264656e; asc Garden;;
+ 8: len 5; hex 8000005b27; asc    [';;
+ 9: len 4; hex 800001b0; asc     ;;
+ 10: len 1; hex 81; asc  ;;
+ 11: len 5; hex 99b2860000; asc      ;;
+
+
+*** (1) WAITING FOR THIS LOCK TO BE GRANTED:
+RECORD LOCKS space id 4 page no 6 n bits 232 index PRIMARY of table `shopdb`.`products` trx id 20198 lock_mode X locks rec but not gap waiting
+Record lock, heap no 3 PHYSICAL RECORD: n_fields 12; compact format; info bits 0
+ 0: len 8; hex 0000000000000002; asc         ;;
+ 1: len 6; hex 00000000095f; asc      _;;
+ 2: len 7; hex 820000009b0121; asc       !;;
+ 3: len 4; hex 00000001; asc     ;;
+ 4: len 4; hex 00000001; asc     ;;
+ 5: len 13; hex 534b552d3030312d3030303032; asc SKU-001-00002;;
+ 6: len 20; hex 5369676e617475726520537465656c204b697465; asc Signature Steel Kite;;
+ 7: len 4; hex 546f7973; asc Toys;;
+ 8: len 5; hex 8000002527; asc    %';;
+ 9: len 4; hex 800001b3; asc     ;;
+ 10: len 1; hex 81; asc  ;;
+ 11: len 5; hex 99ae7a0000; asc   z  ;;
+
+
+*** (2) TRANSACTION:
+TRANSACTION 20199, ACTIVE 0 sec starting index read
+mysql tables in use 1, locked 1
+LOCK WAIT 3 lock struct(s), heap size 1128, 2 row lock(s)
+MySQL thread id 56, OS thread handle 135129137768128, query id 60008 localhost 127.0.0.1 app statistics
+SELECT id, title, price, stock_qty AS stockQty
+  FROM shopdb.products
+  WHERE id IN (1) AND tenant_id = 1 AND store_id = 1 AND is_active = 1
+  FOR UPDATE
+
+*** (2) HOLDS THE LOCK(S):
+RECORD LOCKS space id 4 page no 6 n bits 232 index PRIMARY of table `shopdb`.`products` trx id 20199 lock_mode X locks rec but not gap
+Record lock, heap no 3 PHYSICAL RECORD: n_fields 12; compact format; info bits 0
+ 0: len 8; hex 0000000000000002; asc         ;;
+ 1: len 6; hex 00000000095f; asc      _;;
+ 2: len 7; hex 820000009b0121; asc       !;;
+ 3: len 4; hex 00000001; asc     ;;
+ 4: len 4; hex 00000001; asc     ;;
+ 5: len 13; hex 534b552d3030312d3030303032; asc SKU-001-00002;;
+ 6: len 20; hex 5369676e617475726520537465656c204b697465; asc Signature Steel Kite;;
+ 7: len 4; hex 546f7973; asc Toys;;
+ 8: len 5; hex 8000002527; asc    %';;
+ 9: len 4; hex 800001b3; asc     ;;
+ 10: len 1; hex 81; asc  ;;
+ 11: len 5; hex 99ae7a0000; asc   z  ;;
+
+
+*** (2) WAITING FOR THIS LOCK TO BE GRANTED:
+RECORD LOCKS space id 4 page no 6 n bits 232 index PRIMARY of table `shopdb`.`products` trx id 20199 lock_mode X locks rec but not gap waiting
+Record lock, heap no 2 PHYSICAL RECORD: n_fields 12; compact format; info bits 0
+ 0: len 8; hex 0000000000000001; asc         ;;
+ 1: len 6; hex 00000000241f; asc     $ ;;
+ 2: len 7; hex 020000010c05b7; asc        ;;
+ 3: len 4; hex 00000001; asc     ;;
+ 4: len 4; hex 00000001; asc     ;;
+ 5: len 13; hex 534b552d3030312d3030303031; asc SKU-001-00001;;
+ 6: len 25; hex 56696e746167652053696c6b205761746572696e672043616e; asc Vintage Silk Watering Can;;
+ 7: len 6; hex 47617264656e; asc Garden;;
+ 8: len 5; hex 8000005b27; asc    [';;
+ 9: len 4; hex 800001b0; asc     ;;
+ 10: len 1; hex 81; asc  ;;
+ 11: len 5; hex 99b2860000; asc      ;;
+
+*** WE ROLL BACK TRANSACTION (2)
+------------

@@ -1,0 +1,12 @@
+Checkout locking test variant, A: 1 then 2, B: 2 then 1
+2026-12-17T11:56:41.004Z [A] requests product 1
+2026-12-17T11:56:41.011Z [A] locked product 1
+2026-12-17T11:56:41.012Z [B] requests product 2
+2026-12-17T11:56:41.016Z [B] locked product 2
+2026-12-17T11:56:41.016Z [A] requests product 2
+2026-12-17T11:56:41.018Z [B] requests product 1
+2026-12-17T11:56:41.029Z [A] locked product 2
+{
+  failures: [ { session: 'B', errno: 1213, code: 'ER_LOCK_DEADLOCK' } ]
+}
+PASS: reversed checkout lock acquisition reproduced 1213

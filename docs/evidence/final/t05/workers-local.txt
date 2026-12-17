@@ -1,0 +1,92 @@
+=== T05 mixed workload — local WSL ===
+Thu Dec 17 11:54:39 UTC 2026
+e518ab2 Merge pull request #14 from ananabukhader/yaman/indexes
+v22.23.4
+CPU(s):                                  8
+Model name:                              Intel(R) Core(TM) i7-10510U CPU @ 1.80GHz
+               total        used        free      shared  buff/cache   available
+Mem:           3.7Gi       1.0Gi       2.5Gi       3.5Mi       339Mi       2.7Gi
+Swap:          1.0Gi          0B       1.0Gi
++-------------------------+-------------------+
+| mysql_version           | buffer_pool_bytes |
++-------------------------+-------------------+
+| 8.0.46-0ubuntu0.24.04.6 |        1073741824 |
++-------------------------+-------------------+
++-------------+-----------+
+| table_name  | row_count |
++-------------+-----------+
+| products    |     12020 |
+| orders      |   1200041 |
+| order_items |   2879999 |
+| payments    |   1195072 |
++-------------+-----------+
+=== Lock counters before ===
++---------------------+
+| captured_at_utc     |
++---------------------+
+| 2026-12-17 11:54:45 |
++---------------------+
++----------------+-------+---------+
+| NAME           | COUNT | STATUS  |
++----------------+-------+---------+
+| lock_deadlocks |     2 | enabled |
++----------------+-------+---------+
++-----------------------+-------+
+| Variable_name         | Value |
++-----------------------+-------+
+| Innodb_row_lock_time  | 10248 |
+| Innodb_row_lock_waits | 1145  |
++-----------------------+-------+
+=== Command: cd server && T05_LOCAL_TEST=1 node ../scripts/concurrency/workers.mjs 50 60 ===
+{
+  run: '619f4e469516cfd2',
+  startedAt: '2026-12-17T11:54:52.825Z',
+  mysqlVersion: '8.0.46-0ubuntu0.24.04.6',
+  workers: 50,
+  seconds: 60
+}
+{
+  elapsedSeconds: 60.32,
+  successfulCheckouts: 2020,
+  successfulCancellations: 997,
+  successfulOrderOperationsPerSecond: 50.01,
+  p95Ms: { cart: 632.69, checkout: 1492.26, cancel: 1175.82 },
+  errors: {}
+}
+┌─────────┬───────────┬─────────┬───────────┬──────┐
+│ (index) │ productId │ initial │ remaining │ sold │
+├─────────┼───────────┼─────────┼───────────┼──────┤
+│ 0       │ 12023     │ 10000   │ 9486      │ 514  │
+│ 1       │ 12024     │ 10000   │ 9491      │ 509  │
+└─────────┴───────────┴─────────┴───────────┴──────┘
+{
+  orders: 2020,
+  cancelled: 997,
+  invalidItems: 0,
+  invalidPayments: 0,
+  statusMismatches: 0,
+  duplicateKeys: 0,
+  idempotencyMatchesOrders: true,
+  responsesMatch: true,
+  stockBalanced: true
+}
+PASS: mixed workload and SQL invariants
+{ cleanup: 'complete', run: '619f4e469516cfd2', orders: 2020 }
+=== Lock counters after ===
++---------------------+
+| captured_at_utc     |
++---------------------+
+| 2026-12-17 11:55:53 |
++---------------------+
++----------------+-------+---------+
+| NAME           | COUNT | STATUS  |
++----------------+-------+---------+
+| lock_deadlocks |     2 | enabled |
++----------------+-------+---------+
++-----------------------+--------+
+| Variable_name         | Value  |
++-----------------------+--------+
+| Innodb_row_lock_time  | 441366 |
+| Innodb_row_lock_waits | 5893   |
++-----------------------+--------+
+Worker exit code: 0

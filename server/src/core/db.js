@@ -25,21 +25,52 @@ export async function query(sql, params = []) {
  * Throw anything inside fn → ROLLBACK. Return value of fn is returned after COMMIT.
  */
 export async function withTransaction(fn, { isolationLevel } = {}) {
-  const conn = await pool.getConnection();
-  try {
-    if (isolationLevel) await conn.query(`SET TRANSACTION ISOLATION LEVEL ${isolationLevel}`);
-    await conn.beginTransaction();
-    const tx = {
-      conn,
-      query: async (sql, params = []) => (await conn.query(sql, params))[0],
-    };
-    const result = await fn(tx);
-    await conn.commit();
-    return result;
-  } catch (err) {
-    try { await conn.rollback(); } catch { /* ignore */ }
-    throw err;
-  } finally {
-    conn.release();
+  const maxRetries = 3;
+
+  for (let retry = 0; ; retry++) {
+    const conn = await pool.getConnection();
+    let phase = 'setup';
+    let retryError;
+    let reusable = true;
+
+    try {
+      if (isolationLevel) await conn.query(`SET TRANSACTION ISOLATION LEVEL ${isolationLevel}`);
+      await conn.beginTransaction();
+      phase = 'work';
+
+      const tx = {
+        conn,
+        query: async (sql, params = []) => (await conn.query(sql, params))[0],
+      };
+      const result = await fn(tx);
+
+      phase = 'commit';
+      await conn.commit();
+      return result;
+    } catch (err) {
+      const canRetry = phase === 'work' && retry < maxRetries &&
+        (err?.errno === 1213 || err?.errno === 1205);
+
+      try {
+        await conn.rollback();
+      } catch {
+        reusable = false;
+        conn.destroy();
+      }
+
+      if (!canRetry || !reusable) throw err;
+      retryError = err;
+    } finally {
+      if (reusable) conn.release();
+    }
+
+    const baseDelayMs = 20 * (2 ** retry);
+    const delayMs = baseDelayMs + Math.floor(Math.random() * baseDelayMs);
+    console.warn('[db] retrying transaction', {
+      errno: retryError.errno,
+      retry: retry + 1,
+      delayMs,
+    });
+    await new Promise(resolve => setTimeout(resolve, delayMs));
   }
 }
