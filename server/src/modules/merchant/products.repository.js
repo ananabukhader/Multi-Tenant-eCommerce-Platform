@@ -1,9 +1,9 @@
-import { query } from '../../core/db.js';
+import { queryForTenant } from '../../core/db.js';
 
 const COLS = 'id, sku, title, category, price, stock_qty, is_active';
 
 // Keyset on id DESC. Scoped by tenant + store (products are small: ~60 per store).
-export async function listProducts(tenantId, storeId, f, q = query) {
+export async function listProducts(tenantId, storeId, f, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   const where = ['tenant_id = ?', 'store_id = ?'];
   const params = [tenantId, storeId];
   if (f.q) { where.push('title LIKE ?'); params.push(`${f.q}%`); }
@@ -17,7 +17,7 @@ export async function listProducts(tenantId, storeId, f, q = query) {
   );
 }
 
-export async function findProduct(tenantId, storeId, id, q = query) {
+export async function findProduct(tenantId, storeId, id, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   const rows = await q(
     `SELECT ${COLS} FROM products WHERE id = ? AND tenant_id = ? AND store_id = ?`,
     [id, tenantId, storeId],
@@ -25,7 +25,7 @@ export async function findProduct(tenantId, storeId, id, q = query) {
   return rows[0] || null;
 }
 
-export async function insertProduct(tenantId, storeId, p, q = query) {
+export async function insertProduct(tenantId, storeId, p, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   const res = await q(
     `INSERT INTO products (tenant_id, store_id, sku, title, category, price, stock_qty, is_active, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, 1, NOW())`,
@@ -34,7 +34,7 @@ export async function insertProduct(tenantId, storeId, p, q = query) {
   return res.insertId;
 }
 
-export async function updateProduct(tenantId, storeId, id, p, q = query) {
+export async function updateProduct(tenantId, storeId, id, p, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   const res = await q(
     `UPDATE products SET sku = ?, title = ?, category = ?, price = ?
       WHERE id = ? AND tenant_id = ? AND store_id = ?`,
@@ -43,7 +43,7 @@ export async function updateProduct(tenantId, storeId, id, p, q = query) {
   return res.affectedRows;
 }
 
-export async function setActive(tenantId, storeId, id, active, q = query) {
+export async function setActive(tenantId, storeId, id, active, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   const res = await q(
     'UPDATE products SET is_active = ? WHERE id = ? AND tenant_id = ? AND store_id = ?',
     [active ? 1 : 0, id, tenantId, storeId],
@@ -51,7 +51,7 @@ export async function setActive(tenantId, storeId, id, active, q = query) {
   return res.affectedRows;
 }
 
-export async function setStock(tenantId, storeId, id, stockQty, q = query) {
+export async function setStock(tenantId, storeId, id, stockQty, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   const res = await q(
     'UPDATE products SET stock_qty = ? WHERE id = ? AND tenant_id = ? AND store_id = ?',
     [stockQty, id, tenantId, storeId],
@@ -59,7 +59,7 @@ export async function setStock(tenantId, storeId, id, stockQty, q = query) {
   return res.affectedRows;
 }
 
-export async function lowStock(tenantId, storeId, threshold, q = query) {
+export async function lowStock(tenantId, storeId, threshold, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   return q(
     `SELECT id, sku, title, stock_qty FROM products
       WHERE tenant_id = ? AND store_id = ? AND is_active = 1 AND stock_qty <= ?

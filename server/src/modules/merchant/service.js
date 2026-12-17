@@ -31,6 +31,6 @@ export async function updateStore(tenantId, storeId, input) {
       contactEmail: input.contactEmail ?? null,
       contactPhone: input.contactPhone ?? null,
     }, tx.query);
-  });
+  }, { tenantId });
   return getStore(tenantId, storeId);
 }

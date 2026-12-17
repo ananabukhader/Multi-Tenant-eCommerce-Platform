@@ -4,7 +4,7 @@
 /**
  * @param {{ query: (sql: string, params?: unknown[]) => Promise<any> }} deps
  */
-export function createAuthRepository({ query }) {
+export function createAuthRepository({ query, queryTenant = (_tenantId, sql, params) => query(sql, params) }) {
   return {
     async findAccountByEmail(email) {
       const rows = await query(
@@ -27,7 +27,8 @@ export function createAuthRepository({ query }) {
 
     /** All stores of a tenant with their status (missing settings row = active). */
     async storesOfTenant(tenantId) {
-      return query(
+      return queryTenant(
+        tenantId,
         `SELECT s.id, s.name, s.slug, s.currency, COALESCE(ss.status, 'active') AS status
            FROM stores s
            LEFT JOIN souqly_app.store_settings ss ON ss.store_id = s.id

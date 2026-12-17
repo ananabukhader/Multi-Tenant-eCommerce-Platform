@@ -1,3 +1,4 @@
+import { config } from '../../config.js';
 // Business layer for platform administration. Depends only on the repository and event bus it is given.
 import { badRequest, conflict, notFound } from '../../core/errors.js';
 import { decodeCursor, page } from '../../core/pagination.js';
@@ -23,6 +24,7 @@ export function createAdminService({ repo, events }) {
    * (primary-key lookups only), then count the id range from there.
    */
   async function ordersToday() {
+    if (config.shardingEnabled) return repo.countOrdersTodayAcrossShards();
     const maxId = await repo.maxOrderId();
     if (maxId === null) return 0;
     const last = await repo.probeOrder(maxId);

@@ -13,12 +13,18 @@ const FROM_VISIBLE = `FROM products p
 /**
  * @param {{ query: (sql: string, params?: unknown[]) => Promise<any> }} deps
  */
+function tenantScope({ tenantIds, excludedTenantIds } = {}) {
+  if (tenantIds?.length) return [' AND p.tenant_id IN (?)', [tenantIds]];
+  if (excludedTenantIds?.length) return [' AND p.tenant_id NOT IN (?)', [excludedTenantIds]];
+  return ['', []];
+}
+
 export function createProductRepository({ query }) {
   return {
     /** Visible products ordered by id, optionally filtered. Fetches limit + 1 rows to detect a next page. */
-    async listVisible({ category, storeId, limit, afterId }) {
-      const params = [];
-      let sql = `SELECT ${CARD_COLUMNS} ${FROM_VISIBLE}`;
+    async listVisible({ category, storeId, limit, afterId, tenantIds, excludedTenantIds }) {
+      const [scope, params] = tenantScope({ tenantIds, excludedTenantIds });
+      let sql = `SELECT ${CARD_COLUMNS} ${FROM_VISIBLE}${scope}`;
       if (category) {
         sql += ' AND p.category = ?';
         params.push(category);
@@ -46,11 +52,13 @@ export function createProductRepository({ query }) {
     },
 
     /** Number of visible products per category (12 categories in the course data). */
-    async countByCategory() {
+    async countByCategory(options) {
+      const [scope, params] = tenantScope(options);
       return query(
-        `SELECT p.category AS name, COUNT(*) AS productCount ${FROM_VISIBLE}
+        `SELECT p.category AS name, COUNT(*) AS productCount ${FROM_VISIBLE}${scope}
           GROUP BY p.category
           ORDER BY p.category`,
+        params,
       );
     },
   };

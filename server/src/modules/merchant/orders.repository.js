@@ -1,7 +1,7 @@
-import { query } from '../../core/db.js';
+import { queryForTenant } from '../../core/db.js';
 
 // Keyset on orders.id DESC (ids grow with time). Uses fk_orders_store; no created_at sort.
-export async function listOrders(tenantId, storeId, f, q = query) {
+export async function listOrders(tenantId, storeId, f, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   const where = ['o.tenant_id = ?', 'o.store_id = ?'];
   const params = [tenantId, storeId];
   if (f.status) { where.push('o.status = ?'); params.push(f.status); }
@@ -19,7 +19,7 @@ export async function listOrders(tenantId, storeId, f, q = query) {
   );
 }
 
-export async function findOrder(tenantId, storeId, id, q = query) {
+export async function findOrder(tenantId, storeId, id, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   const rows = await q(
     `SELECT o.*, c.id AS customer_id, c.first_name, c.last_name, c.email, c.phone
        FROM orders o
@@ -30,7 +30,7 @@ export async function findOrder(tenantId, storeId, id, q = query) {
   return rows[0] || null;
 }
 
-export async function findItems(tenantId, orderId, q = query) {
+export async function findItems(tenantId, orderId, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   return q(
     `SELECT oi.product_id, p.title, oi.unit_price, oi.quantity, oi.line_total
        FROM order_items oi
@@ -41,7 +41,7 @@ export async function findItems(tenantId, orderId, q = query) {
   );
 }
 
-export async function findPayment(tenantId, orderId, q = query) {
+export async function findPayment(tenantId, orderId, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   const rows = await q(
     'SELECT id, provider, status FROM payments WHERE order_id = ? AND tenant_id = ? LIMIT 1',
     [orderId, tenantId],
@@ -50,7 +50,7 @@ export async function findPayment(tenantId, orderId, q = query) {
 }
 
 // Row lock: must run inside a transaction (pass tx.query).
-export async function lockOrder(tenantId, storeId, id, q = query) {
+export async function lockOrder(tenantId, storeId, id, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   const rows = await q(
     'SELECT id, status FROM orders WHERE id = ? AND tenant_id = ? AND store_id = ? FOR UPDATE',
     [id, tenantId, storeId],
@@ -58,7 +58,7 @@ export async function lockOrder(tenantId, storeId, id, q = query) {
   return rows[0] || null;
 }
 
-export async function setOrderStatus(tenantId, storeId, id, status, q = query) {
+export async function setOrderStatus(tenantId, storeId, id, status, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   const res = await q(
     'UPDATE orders SET status = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ? AND store_id = ?',
     [status, id, tenantId, storeId],
@@ -66,7 +66,7 @@ export async function setOrderStatus(tenantId, storeId, id, status, q = query) {
   return res.affectedRows;
 }
 
-export async function capturePayment(tenantId, orderId, q = query) {
+export async function capturePayment(tenantId, orderId, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   await q(
     `UPDATE payments SET status = 'captured'
       WHERE order_id = ? AND tenant_id = ? AND provider = 'cod' AND status = 'authorized'`,
@@ -75,7 +75,7 @@ export async function capturePayment(tenantId, orderId, q = query) {
 }
 
 // Adds each item's quantity back to its product (same tenant only).
-export async function restoreStock(tenantId, orderId, q = query) {
+export async function restoreStock(tenantId, orderId, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   await q(
     `UPDATE products p
        JOIN order_items oi ON oi.product_id = p.id
@@ -85,7 +85,7 @@ export async function restoreStock(tenantId, orderId, q = query) {
   );
 }
 
-export async function deleteAuthorizedPayment(tenantId, orderId, q = query) {
+export async function deleteAuthorizedPayment(tenantId, orderId, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   await q(
     `DELETE FROM payments
       WHERE order_id = ? AND tenant_id = ? AND provider = 'cod' AND status = 'authorized'`,

@@ -5,11 +5,14 @@ import {
   notFound,
 } from '../../core/errors.js';
 import { createHash, randomBytes } from 'node:crypto';
-import { query, withTransaction } from '../../core/db.js';
+import {
+  findStoreTenant, query, queryForTenant, withTransaction,
+} from '../../core/db.js';
 import { redis } from '../../core/redis.js';
 import * as repository from './repository.js';
 import { emit, EVENTS } from '../../core/events.js';
 import { decodeCursor, page } from '../../core/pagination.js';
+import { config } from '../../config.js';
 import { canCustomerCancel } from '../../core/orderStatus.js';
 import { logger } from '../../core/logger.js';
 function toCents(price) {
@@ -100,10 +103,46 @@ function prepareOrderItems(products, quantities) {
   };
 }
 
-export async function getOrder(accountId, orderId) {
-  const db = { query };
+function orderDb(tenantId) {
+  return {
+    query: tenantId == null ? query : (sql, params) => queryForTenant(tenantId, sql, params),
+  };
+}
 
-  const order = await repository.findOwnedOrder(
+async function orderLocations() {
+  if (!config.shardingEnabled) return [{ tenantId: null, excludedStoreIds: [] }];
+
+  const rows = await query(`
+    SELECT s.store_id AS storeId, m.tenant_id AS tenantId, m.shard_id AS shardId
+    FROM souqly_app.shard_stores s
+    JOIN souqly_app.tenant_shards m ON m.tenant_id = s.tenant_id
+    WHERE m.shard_id <> 0
+  `);
+  const primary = { tenantId: null, excludedStoreIds: rows.map(row => Number(row.storeId)) };
+  const byShard = new Map(rows.map(row => [
+    row.shardId, { tenantId: row.tenantId, excludedStoreIds: [] },
+  ]));
+  return [primary, ...byShard.values()];
+}
+
+async function locateOwnedOrder(accountId, orderId) {
+  for (const { tenantId, excludedStoreIds } of await orderLocations()) {
+    const db = orderDb(tenantId);
+    const order = await repository.findOwnedOrder(db, accountId, orderId);
+    if (order && !excludedStoreIds.includes(Number(order.storeId))) {
+      return { db, order, tenantId };
+    }
+  }
+  throw notFound('Order');
+}
+
+export async function getOrder(accountId, orderId, tenantId) {
+  const location = tenantId === undefined && config.shardingEnabled
+    ? await locateOwnedOrder(accountId, orderId)
+    : null;
+  const db = location?.db ?? orderDb(tenantId);
+
+  const order = location?.order ?? await repository.findOwnedOrder(
     db,
     accountId,
     orderId,
@@ -169,7 +208,13 @@ async function createOrderInTransaction(
   cartQuantities,
   idempotency,
     cartRevision,
+    tenantId,
 ) {
+  const centralAccount = tenantId == null
+    ? null
+    : await repository.findCustomerAccount({ query }, accountId);
+  if (tenantId != null && !centralAccount) throw notFound('Customer account');
+
   return withTransaction(async (tx) => {
     if (idempotency) {
       const record = await repository.lockIdempotencyRecord(
@@ -203,10 +248,7 @@ async function createOrderInTransaction(
                };
       }
     }
-    const account = await repository.findCustomerAccount(
-      tx,
-      accountId,
-    );
+    const account = centralAccount ?? await repository.findCustomerAccount(tx, accountId);
 
     if (!account) {
       throw notFound('Customer account');
@@ -313,7 +355,7 @@ async function createOrderInTransaction(
          cartRevision,
          replayed: false,
        };
-  });
+  }, { tenantId });
 }
 export async function checkout(
   accountId,
@@ -357,6 +399,7 @@ export async function checkout(
     const snapshot = await readCartSnapshot(cartKey);
     const cartQuantities = parseCartQuantities(snapshot.items);
 
+    const tenantId = await findStoreTenant({ storeId });
     const result = await createOrderInTransaction(
       accountId,
       storeId,
@@ -364,6 +407,7 @@ export async function checkout(
       cartQuantities,
       idempotency,
       snapshot.revision,
+      tenantId,
     );
 
     if (!result.replayed) {
@@ -397,7 +441,7 @@ export async function checkout(
       );
     }
 
-    const order = await getOrder(accountId, result.orderId);
+    const order = await getOrder(accountId, result.orderId, tenantId);
 
     return { order, cartCleanup };
   } finally {
@@ -415,7 +459,6 @@ export async function checkout(
   }
 }
  export async function listOrders(accountId, options) {
-   const db = { query };
    let cursorId = null;
 
    if (options.cursor) {
@@ -432,20 +475,18 @@ export async function checkout(
      cursorId = cursor.id;
    }
 
-   const customerIds = await repository.findAccountCustomerIds(
-     db,
-     accountId,
-   );
-
-   const rows = await repository.findCustomerOrders(
-     db,
-     customerIds,
-     {
+   const locations = await orderLocations();
+   const pages = await Promise.all(locations.map(async ({ tenantId, excludedStoreIds }) => {
+     const db = orderDb(tenantId);
+     const customerIds = await repository.findAccountCustomerIds(db, accountId);
+     return repository.findCustomerOrders(db, customerIds, {
        status: options.status,
        cursorId,
        limit: options.limit,
-     },
-   );
+       excludedStoreIds,
+     });
+   }));
+   const rows = pages.flat().sort((a, b) => Number(b.id) - Number(a.id));
 
    const result = page(
      rows,
@@ -471,6 +512,9 @@ export async function checkout(
    };
  }
  export async function cancelOrder(accountId, orderId) {
+   const tenantId = config.shardingEnabled
+     ? (await locateOwnedOrder(accountId, orderId)).tenantId
+     : undefined;
    const result = await withTransaction(async (tx) => {
      const order = await repository.lockOwnedOrder(
        tx,
@@ -512,7 +556,7 @@ export async function checkout(
        storeId: order.storeId,
        productIds: items.map((item) => item.productId),
      };
-   });
+   }, { tenantId });
 
    for (const productId of result.productIds) {
      emit(EVENTS.STOCK_CHANGED, {
@@ -521,7 +565,7 @@ export async function checkout(
      });
    }
 
-   return getOrder(accountId, orderId);
+   return getOrder(accountId, orderId, tenantId);
  }
  const RELEASE_CHECKOUT_LOCK = `
    if redis.call('GET', KEYS[1]) == ARGV[1] then
