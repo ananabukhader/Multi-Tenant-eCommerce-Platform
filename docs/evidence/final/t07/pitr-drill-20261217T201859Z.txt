@@ -1,0 +1,138 @@
+# Point-in-time recovery drill
+date_utc:        2026-12-17 20:18:59
+date_local:      2026-12-17 22:18:59 +0200
+command:         scripts/backup/pitr-drill.sh (STORE=7)
+cpu:             AMD Ryzen 5 3500U with Radeon Vega Mobile Gfx, 8 logical CPUs
+ram_given_to_wsl: 2880 MB total, 1022 MB available
+os:              Linux 6.6.87.2-microsoft-standard-WSL2
+mysql_version:   8.0.46-0ubuntu0.24.04.4
+buffer_pool_mb:  1024.0000
+durability:      gtid_mode=ON binlog_format=ROW sync_binlog=1 flush_log_at_trx_commit=1 binlog_expire_logs_seconds=604800
+row_counts (estimate, information_schema):
+  shopdb.events 8561880
+  shopdb.order_items 2868930
+  shopdb.orders 1197554
+  shopdb.payments 1189110
+  shopdb.customers 298080
+  shopdb.products 11872
+  shopdb.stores 200
+  shopdb.tenants 180
+  souqly_app.accounts 181
+  souqly_app.account_customers 5
+  souqly_app.store_settings 4
+
+
+=== 1. full backup (shopdb + souqly_app)
+2026-12-17 22:19:00 START full backup of: shopdb souqly_app -> /var/backups/souqly/full/full-20261217-221900.sql.gz
+Warning: A partial dump from a server that has GTIDs will by default include the GTIDs of all transactions, even those that changed suppressed parts of the database. If you don't want to restore GTIDs, pass --set-gtid-purged=OFF. To make a complete dump, pass --all-databases --triggers --routines --events. 
+2026-12-17 22:23:00 OK full backup file=/var/backups/souqly/full/full-20261217-221900.sql.gz bytes=372136725 seconds=240 sha256=f3b9132330e483c1ad92e824906a6a98fbafa9414c741d0dbf28bcddad11a7e8
+backup: /var/backups/souqly/full/full-20261217-221900.sql.gz (355M); binlog position at backup: binlog.000059:33422
+--- step time: 241.1 s
+
+=== 2. normal activity after the backup: 5 new orders (and a payment-free order flow stays untouched)
+orders created after the backup: 5
+--- step time: 0.9 s
+
+=== 3. state before the mistake (store 7 products)
+products=197 sum_price=7134.28 zero_price=0 crc=443854061711
+--- step time: 0.1 s
+
+=== 4. the mistake: UPDATE shopdb.products SET price = 0 WHERE store_id = 7
+mistake executed at 2026-12-17 22:23:02
+order made after the mistake: D1217222301-LATE
+--- step time: 0.2 s
+
+=== 5. show the damage
+products=197 sum_price=0.00 zero_price=197 crc=420278992029
++------+---------------+-----------------------------+-------+
+| id   | sku           | title                       | price |
++------+---------------+-----------------------------+-------+
+| 1814 | SKU-007-00001 | Handmade Steel Charger      |  0.00 |
+| 1815 | SKU-007-00002 | Essential Wool Notebook     |  0.00 |
+| 1816 | SKU-007-00003 | Modern Wool Socks           |  0.00 |
+| 1817 | SKU-007-00004 | Everyday Brass Puzzle       |  0.00 |
+| 1818 | SKU-007-00005 | Everyday Glass Watering Can |  0.00 |
++------+---------------+-----------------------------+-------+
+--- step time: 0.1 s
+
+=== 6. archive the binary logs and find the bad transaction with mysqlbinlog
+2026-12-17 22:23:03 OK binlog archive copied=1 already_archived=19 active=binlog.000060 total_files=20
+binary logs to read: binlog.000059
+transactions after the backup (position, GTID, statement, rows):
+33422	85a0471f-d12e-11f1-98d0-00155d824295:20	INSERT INTO `shopdb`.`orders`	5
+34237	85a0471f-d12e-11f1-98d0-00155d824295:21	UPDATE `shopdb`.`products`	197
+65653	85a0471f-d12e-11f1-98d0-00155d824295:22	INSERT INTO `shopdb`.`orders`	1
+
+BAD TRANSACTION: GTID=85a0471f-d12e-11f1-98d0-00155d824295:21  start position=34237  (197 rows updated in products)
+first lines of the bad transaction:
+SET @@SESSION.GTID_NEXT= '85a0471f-d12e-11f1-98d0-00155d824295:21'/*!*/;
+# at 34316
+#261217 22:23:02 server id 1  end_log_pos 34398 CRC32 0x63f36ae2 	Query	thread_id=119	exec_time=0	error_code=0
+SET TIMESTAMP=1797538982/*!*/;
+BEGIN
+/*!*/;
+# at 34398
+#261217 22:23:02 server id 1  end_log_pos 34478 CRC32 0xccaa4402 	Table_map: `shopdb`.`products` mapped to number 297
+# has_generated_invisible_primary_key=0
+# at 34478
+#261217 22:23:02 server id 1  end_log_pos 42672 CRC32 0xde744eba 	Update_rows: table id 297
+# at 42672
+#261217 22:23:02 server id 1  end_log_pos 50778 CRC32 0x14b4f04e 	Update_rows: table id 297
+# at 50778
+#261217 22:23:02 server id 1  end_log_pos 58952 CRC32 0x096b83f8 	Update_rows: table id 297
+--- step time: 0.9 s
+
+=== 7. restore the backup of products and orders into scratch database shopdb_pitr
+restored rows: products=12018 orders=1200000
+--- step time: 525.9 s
+
+=== 8. replay the binary logs on the scratch copy, skipping the bad transaction (--exclude-gtids=85a0471f-d12e-11f1-98d0-00155d824295:21)
+(alternative: --stop-position=34237 on the log that holds the bad transaction replays only up to just before it)
+--- step time: 1.1 s
+
+=== 9. verify the scratch copy
+before the mistake: products=197 sum_price=7134.28 zero_price=0 crc=443854061711
+scratch copy:       products=197 sum_price=7134.28 zero_price=0 crc=443854061711
+RESULT scratch copy equals the state before the mistake: YES
+drill orders replayed into the scratch copy: 6 (5 before the mistake + 1 after it)
+--- step time: 1.9 s
+
+=== 10. copy the fixed prices back (only price, only store 7, only rows that differ)
+rows_fixed
+197
+--- step time: 4.9 s
+
+=== 11. prove it: prices are back and the orders made after the backup still exist
+before the mistake: products=197 sum_price=7134.28 zero_price=0 crc=443854061711
+after the fix:      products=197 sum_price=7134.28 zero_price=0 crc=443854061711
+RESULT prices restored exactly: YES
+orders made after the backup still in shopdb.orders: 6 of 6 (5 before the mistake, 1 after it)
++------------------+----------+-----------+--------+---------------------+
+| order_number     | store_id | status    | total  | created_at          |
++------------------+----------+-----------+--------+---------------------+
+| D1217222301-36   |        3 | fulfilled |  66.52 | 2026-12-17 22:23:01 |
+| D1217222301-81   |        3 | delivered | 175.74 | 2026-12-17 22:23:01 |
+| D1217222301-86   |        3 | delivered |  64.60 | 2026-12-17 22:23:01 |
+| D1217222301-147  |        3 | delivered | 128.16 | 2026-12-17 22:23:01 |
+| D1217222301-161  |        3 | fulfilled | 112.73 | 2026-12-17 22:23:01 |
+| D1217222301-LATE |        3 | fulfilled |  66.52 | 2026-12-17 22:23:02 |
++------------------+----------+-----------+--------+---------------------+
+--- step time: 0.5 s
+
+================ TIMINGS ================
+   241.1 s  1. full backup (shopdb + souqly_app)
+     0.9 s  2. normal activity after the backup: 5 new orders (and a payment-free order flow stays untouched)
+     0.1 s  3. state before the mistake (store 7 products)
+     0.2 s  4. the mistake: UPDATE shopdb.products SET price = 0 WHERE store_id = 7
+     0.1 s  5. show the damage
+     0.9 s  6. archive the binary logs and find the bad transaction with mysqlbinlog
+   525.9 s  7. restore the backup of products and orders into scratch database shopdb_pitr
+     1.1 s  8. replay the binary logs on the scratch copy, skipping the bad transaction (--exclude-gtids=85a0471f-d12e-11f1-98d0-00155d824295:21)
+     1.9 s  9. verify the scratch copy
+     4.9 s  10. copy the fixed prices back (only price, only store 7, only rows that differ)
+     0.5 s  11. prove it: prices are back and the orders made after the backup still exist
+   778.1 s  TOTAL
+RTO of this drill (restore 7 + replay 8 + copy back 10) = 531.9 s; RPO = 0 transactions lost (every committed transaction is in the binary log, sync_binlog=1)
+cleanup: drill orders deleted
+cleanup: shopdb_pitr dropped
+evidence: <repo>/docs/evidence/final/t07/pitr-drill-20261217T201859Z.txt
