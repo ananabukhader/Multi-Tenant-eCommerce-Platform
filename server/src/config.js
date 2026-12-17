@@ -15,6 +15,7 @@ export const config = {
     database: process.env.MYSQL_DATABASE,
     connectionLimit: Number(process.env.MYSQL_POOL || 10),
   },
+  shardingEnabled: process.env.SHARDING_ENABLED === 'true',
   redisUrl: process.env.REDIS_URL || 'redis://localhost:6379',
   elasticUrl: process.env.ELASTIC_URL || 'http://localhost:9200',
   sessionSecret: process.env.SESSION_SECRET || 'dev-only-secret',

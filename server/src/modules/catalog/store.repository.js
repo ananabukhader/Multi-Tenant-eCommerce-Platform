@@ -10,12 +10,20 @@ export const VISIBLE_STORE = "COALESCE(ss.status, 'active') = 'active'";
 export function createStoreRepository({ query }) {
   return {
     /** Active stores ordered by id, keyset-paginated. Fetches limit + 1 rows to detect a next page. */
-    async listActive({ limit, afterId }) {
+    async listActive({ limit, afterId, tenantIds, excludedTenantIds }) {
       const params = [];
       let sql = `SELECT s.id, s.name, s.slug
                    FROM stores s
                    LEFT JOIN souqly_app.store_settings ss ON ss.store_id = s.id
                   WHERE ${VISIBLE_STORE}`;
+      if (tenantIds?.length) {
+        sql += ' AND s.tenant_id IN (?)';
+        params.push(tenantIds);
+      }
+      if (excludedTenantIds?.length) {
+        sql += ' AND s.tenant_id NOT IN (?)';
+        params.push(excludedTenantIds);
+      }
       if (afterId) {
         sql += ' AND s.id > ?';
         params.push(afterId);

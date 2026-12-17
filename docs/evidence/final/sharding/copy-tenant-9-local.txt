@@ -1,0 +1,82 @@
+Thu Dec 17 17:18:40 UTC 2026
+8be0055 Merge pull request #16 from ananabukhader/amal/shopper-flow
+Command: node ../scripts/sharding/move-tenant.mjs 9 (from server/)
+{
+  tenantId: 9,
+  time: '2026-12-17T17:18:40.690Z',
+  source: { port: '3306', db: 'shopdb', version: '8.0.46-0ubuntu0.24.04.6' },
+  target: { port: '3308', db: 'shopdb', version: '8.0.46-0ubuntu0.24.04.6' }
+}
+{
+  table: 'shopdb.tenants',
+  sourceRows: 1,
+  targetRows: 1,
+  sha256: '09966d234efa381ffd7f4ce85c563affc5f5a98be8fba95a899f0d739e3b264c'
+}
+{
+  table: 'shopdb.stores',
+  sourceRows: 2,
+  targetRows: 2,
+  sha256: '2401526848f47822e6e6c1cb933404bb26682ebf70334fbec988b59b86fdec08'
+}
+{
+  table: 'shopdb.products',
+  sourceRows: 197,
+  targetRows: 197,
+  sha256: '27db0ec5f20d7f5851cdb210504e3fcef30b12aae683f7f9257e015f079bf628'
+}
+{
+  table: 'shopdb.customers',
+  sourceRows: 6708,
+  targetRows: 6708,
+  sha256: '47503c373fbbeabc5b9d555809b92705ccbcb38ce7f1a9346fa10ba804650d7c'
+}
+{
+  table: 'shopdb.orders',
+  sourceRows: 26692,
+  targetRows: 26692,
+  sha256: 'f8d0c3f824e2e2be5ef3cb1fadbee8c110cc4a9527c3cb7596e8d14a91eabc18'
+}
+{
+  table: 'shopdb.order_items',
+  sourceRows: 63702,
+  targetRows: 63702,
+  sha256: 'd9c26797aaa40a16ffa22d8117b61b0226d76b331e396983eb2a0b102e1c9693'
+}
+{
+  table: 'shopdb.payments',
+  sourceRows: 26599,
+  targetRows: 26599,
+  sha256: '70331d96a26942aab0ad0e8281c937a2f8e25c798495c372f420494fa41e4945'
+}
+{
+  table: 'shopdb.events',
+  sourceRows: 195544,
+  targetRows: 195544,
+  sha256: 'ff527dec3dfa41f6d158a1d3aa04c3c11a9cfa80e7958c8863786e4a45882050'
+}
+{
+  table: 'souqly_app.accounts',
+  sourceRows: 1,
+  targetRows: 1,
+  sha256: '9675af46e1e2231422657cccd66db1991a6d267eb13454c107b66aea8b8ef02d'
+}
+{
+  table: 'souqly_app.account_customers',
+  sourceRows: 0,
+  targetRows: 0,
+  sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+}
+{
+  table: 'souqly_app.store_settings',
+  sourceRows: 0,
+  targetRows: 0,
+  sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+}
+{
+  table: 'souqly_app.checkout_idempotency',
+  sourceRows: 0,
+  targetRows: 0,
+  sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+}
+{ result: 'verified copy committed', elapsedMs: 47601 }

@@ -1,7 +1,7 @@
-import { query } from '../../core/db.js';
+import { query, queryForTenant } from '../../core/db.js';
 
 // Store row + our extension fields. Scoped by tenant: another tenant's store returns no row.
-export async function findStore(tenantId, storeId, q = query) {
+export async function findStore(tenantId, storeId, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   const rows = await q(
     `SELECT s.id, s.name, s.slug, s.currency,
             COALESCE(ss.status, 'active') AS status,
@@ -14,7 +14,7 @@ export async function findStore(tenantId, storeId, q = query) {
   return rows[0] || null;
 }
 
-export async function updateStoreName(tenantId, storeId, name, q = query) {
+export async function updateStoreName(tenantId, storeId, name, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   const res = await q(
     'UPDATE stores SET name = ? WHERE id = ? AND tenant_id = ?',
     [name, storeId, tenantId],

@@ -1,3 +1,4 @@
+import { queryForTenant } from '../../core/db.js';
 // Data-access layer for the admin module. All SQL lives here.
 // Course tables are unqualified; our tables live in souqly_app.
 
@@ -89,6 +90,34 @@ export function createAdminRepository({ query }) {
          FROM stores s LEFT JOIN souqly_app.store_settings ss ON ss.store_id = s.id
         GROUP BY COALESCE(ss.status, 'active')`,
     ),
+
+    async countOrdersTodayAcrossShards() {
+      const [bounds] = await query(`
+        SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS fromDate,
+               DATE_FORMAT(CURDATE() + INTERVAL 1 DAY, '%Y-%m-%d') AS toDate
+      `);
+      const mappings = await query(`
+        SELECT tenant_id, shard_id FROM souqly_app.tenant_shards
+        WHERE shard_id <> 0 ORDER BY shard_id, tenant_id
+      `);
+      const moved = mappings.map(row => row.tenant_id);
+      const byShard = new Map();
+      for (const row of mappings) {
+        if (!byShard.has(row.shard_id)) byShard.set(row.shard_id, []);
+        byShard.get(row.shard_id).push(row.tenant_id);
+      }
+
+      const countSql = 'SELECT COUNT(*) AS n FROM orders WHERE created_at >= ? AND created_at < ?';
+      const dates = [bounds.fromDate, bounds.toDate];
+      const primary = moved.length
+        ? query(`${countSql} AND tenant_id NOT IN (?)`, [...dates, moved])
+        : query(countSql, dates);
+      const remote = [...byShard.values()].map(ids => queryForTenant(
+        ids[0], `${countSql} AND tenant_id IN (?)`, [...dates, ids],
+      ));
+      const counts = await Promise.all([primary, ...remote]);
+      return counts.reduce((total, [row]) => total + Number(row.n), 0);
+    },
 
     tenantCountsByPlan: () => query('SELECT plan, COUNT(*) AS n FROM tenants GROUP BY plan'),
 

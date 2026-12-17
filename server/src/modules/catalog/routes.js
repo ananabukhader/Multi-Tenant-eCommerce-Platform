@@ -1,7 +1,10 @@
 // Presentation layer for /api/catalog (public). Also the composition root of the module:
 // repositories and services are created once here and injected into each other.
 import { Router } from 'express';
-import { query } from '../../core/db.js';
+import { config } from '../../config.js';
+import {
+  findProductTenant, findStoreTenant, query, queryForTenant,
+} from '../../core/db.js';
 import { redis } from '../../core/redis.js';
 import { logger } from '../../core/logger.js';
 import { validate } from '../../core/middleware/validate.js';
@@ -49,9 +52,81 @@ export function createCatalogRouter({ service }) {
   return router;
 }
 
-const storeRepo = createStoreRepository({ query });
-const productRepo = createProductRepository({ query });
-const cache = createCatalogCache({ redis, logger });
+function tenantQuery(tenantId) {
+  return tenantId == null
+    ? query
+    : (sql, params) => queryForTenant(tenantId, sql, params);
+}
+
+const primaryStoreRepo = createStoreRepository({ query });
+const primaryProductRepo = createProductRepository({ query });
+
+async function catalogAcrossShards(read) {
+  if (!config.shardingEnabled) return read(query, {});
+
+  const mappings = await query(`
+    SELECT tenant_id, shard_id FROM souqly_app.tenant_shards WHERE shard_id <> 0
+  `);
+  const byShard = new Map();
+  for (const row of mappings) {
+    if (!byShard.has(row.shard_id)) byShard.set(row.shard_id, []);
+    byShard.get(row.shard_id).push(row.tenant_id);
+  }
+
+  const groups = await Promise.all([
+    read(query, { excludedTenantIds: mappings.map(row => row.tenant_id) }),
+    ...[...byShard.values()].map(tenantIds =>
+      read(tenantQuery(tenantIds[0]), { tenantIds }),
+    ),
+  ]);
+  return groups.flat();
+}
+
+const storeRepo = {
+  ...primaryStoreRepo,
+  async listActive(options) {
+    const rows = await catalogAcrossShards((execute, scope) =>
+      createStoreRepository({ query: execute }).listActive({ ...options, ...scope }),
+    );
+    return rows.sort((a, b) => Number(a.id) - Number(b.id));
+  },
+  async findActiveBySlug(slug) {
+    const tenantId = await findStoreTenant({ slug });
+    return createStoreRepository({ query: tenantQuery(tenantId) }).findActiveBySlug(slug);
+  },
+};
+
+const productRepo = {
+  ...primaryProductRepo,
+  async listVisible(options) {
+    if (options.storeId != null) {
+      const tenantId = await findStoreTenant({ storeId: options.storeId });
+      return createProductRepository({ query: tenantQuery(tenantId) }).listVisible(options);
+    }
+    const rows = await catalogAcrossShards((execute, scope) =>
+      createProductRepository({ query: execute }).listVisible({ ...options, ...scope }),
+    );
+    return rows.sort((a, b) => Number(a.id) - Number(b.id));
+  },
+  async countByCategory() {
+    const rows = await catalogAcrossShards((execute, scope) =>
+      createProductRepository({ query: execute }).countByCategory(scope),
+    );
+    const counts = new Map();
+    for (const { name, productCount } of rows) {
+      counts.set(name, (counts.get(name) ?? 0) + Number(productCount));
+    }
+    return [...counts].map(([name, productCount]) => ({ name, productCount }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  },
+  async findVisibleById(productId) {
+    const tenantId = await findProductTenant(productId);
+    return createProductRepository({ query: tenantQuery(tenantId) }).findVisibleById(productId);
+  },
+};
+const cache = config.shardingEnabled
+  ? { getCategories: async () => null, setCategories: async () => {} }
+  : createCatalogCache({ redis, logger });
 const service = createCatalogService({ storeRepo, productRepo, cache });
 
 export const basePath = '/api/catalog';

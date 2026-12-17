@@ -71,7 +71,7 @@ export async function changeStatus(tenantId, storeId, id, to) {
       return true;
     }
     return false;
-  });
+  }, { tenantId });
   if (restored) {
     const items = await repo.findItems(tenantId, id);
     for (const i of items) emit(EVENTS.STOCK_CHANGED, { productId: i.product_id, storeId });

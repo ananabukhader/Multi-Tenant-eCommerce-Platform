@@ -1,8 +1,8 @@
-import { query } from '../../core/db.js';
+import { queryForTenant } from '../../core/db.js';
 
 // One pass over the store's orders in [from, to): count and revenue per status.
 // NOTE: no (store_id, created_at) index exists -> this reads all orders of the store (see report).
-export async function statusTotals(tenantId, storeId, from, to, q = query) {
+export async function statusTotals(tenantId, storeId, from, to, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   return q(
     `SELECT status, COUNT(*) AS orders, COALESCE(SUM(total), 0) AS revenue
        FROM orders
@@ -12,7 +12,7 @@ export async function statusTotals(tenantId, storeId, from, to, q = query) {
   );
 }
 
-export async function topProducts(tenantId, storeId, from, to, statuses, q = query) {
+export async function topProducts(tenantId, storeId, from, to, statuses, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   return q(
     `SELECT oi.product_id AS id, p.title, SUM(oi.quantity) AS quantity, SUM(oi.line_total) AS revenue
        FROM orders o
@@ -27,7 +27,7 @@ export async function topProducts(tenantId, storeId, from, to, statuses, q = que
   );
 }
 
-export async function dailySeries(tenantId, storeId, from, to, statuses, q = query) {
+export async function dailySeries(tenantId, storeId, from, to, statuses, q = (sql, params) => queryForTenant(tenantId, sql, params)) {
   return q(
     `SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS date, SUM(total) AS revenue, COUNT(*) AS orders
        FROM orders

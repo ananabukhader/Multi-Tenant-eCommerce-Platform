@@ -1,7 +1,7 @@
 // Presentation layer for /api/auth: register, sign in / sign out, merchant active store.
 // Also the composition root of the module: repository, session store and service are created once here.
 import { Router } from 'express';
-import { query } from '../../core/db.js';
+import { query, queryForTenant } from '../../core/db.js';
 import { redis } from '../../core/redis.js';
 import { logger } from '../../core/logger.js';
 import { validate } from '../../core/middleware/validate.js';
@@ -77,7 +77,7 @@ export function createAuthRouter({ service, sessions }) {
   return router;
 }
 
-const repo = createAuthRepository({ query });
+const repo = createAuthRepository({ query, queryTenant: queryForTenant });
 const sessions = createAuthSessions({ redis });
 const service = createAuthService({ repo, sessions, logger });
 

@@ -339,7 +339,7 @@ export async function findAccountCustomerIds(db, accountId) {
 export async function findCustomerOrders(
   db,
   customerIds,
-  { status, cursorId, limit },
+  { status, cursorId, limit, excludedStoreIds = [] },
 ) {
   if (customerIds.length === 0) return [];
 
@@ -362,6 +362,11 @@ export async function findCustomerOrders(
   `;
 
   const params = [customerIds];
+
+  if (excludedStoreIds.length) {
+    sql += ' AND o.store_id NOT IN (?)';
+    params.push(excludedStoreIds);
+  }
 
   if (status) {
     sql += ' AND o.status = ?';
