@@ -1,13 +1,15 @@
 # T09: Operations, health dashboard and alerts (summary)
 
 ## Status (read this first)
-The collector, the dashboard export, the alert rules and the drill script are written and were checked **offline**:
-the collector ran one sample against a stand-in Elasticsearch HTTP server and produced the three document kinds below; the
-dashboard export has 32 saved objects and 26 panels with no dangling references; the shell scripts pass `bash -n`.
-They were **not run against a live Elasticsearch/Kibana on the lab laptop**: that laptop (6 GB RAM, 2.9 GB given to WSL) cannot
-hold MySQL (1 GB buffer pool) + Elasticsearch + Kibana at the same time, and WSL stopped responding when we tried. The
-live run, the alert drill and its timings therefore have to be done on the demo laptop (7.7 GB); the evidence files are
-written by `redis-drill.sh` into this folder. The exact commands are in section 3.
+Verified on the lab laptop (Elasticsearch 8.15.3 in Docker, MySQL and Redis in WSL, the API running):
+- the collector ran against the real Elasticsearch and wrote a sample (`souqly-health-2026.12.17`): API `/api/health` up for MySQL, Redis and Elasticsearch, MySQL threads connected, buffer pool hit ratio 99.87 %, disk free 240.5 GB, **age of the last backup 0.52 h** (read from the backup log of `scripts/backup`), request statistics (0 requests in that minute);
+- the dashboard export has 32 saved objects and 26 panels with no dangling references; the shell scripts pass `bash -n`.
+
+**Not verified live:** the Kibana import, the six alert rules firing and the Redis drill. Kibana did not become available within
+about 8 minutes on the lab laptop (6 GB RAM, 2.9 GB given to WSL: MySQL with a 1 GB buffer pool, Elasticsearch and Kibana do not fit
+together, and WSL and Docker stopped responding). These steps, and the timings of the drill, have to be done on the demo laptop (7.7 GB);
+`redis-drill.sh` writes its evidence file into this folder. The exact commands are in section 3. The deadlock counter
+needs the MySQL privilege `PROCESS` for the collector's account (it reported this and left the field out).
 
 ## 1. What was built
 | Part | File | What it does |
