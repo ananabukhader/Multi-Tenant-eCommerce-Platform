@@ -5,72 +5,203 @@ and buy from every store, merchants manage their own stores, and platform admins
 
 Built for Advanced Database Systems (10636415), An-Najah National University, Fall 2026.
 
-## Stack
-- **Client:** React 18 + Vite
-- **API:** Node.js 22 + Express, raw parameterized SQL (mysql2)
-- **MySQL 8:** the course dataset (`shopdb` / `shopdb_full`) plus our own tables in `souqly_app`
-- **Redis 7:** sessions and shopping carts
-- **Elasticsearch 8 + Kibana 8** (optional): product search, request logs and monitoring dashboards
+## What it is
+- **Shared-schema multi-tenancy.** Every row carries `tenant_id` and `store_id`; the API takes both from the logged-in
+  account, never from the request, and every merchant query filters on them.
+- **Real data volume.** The course dataset (`shopdb`, 1.2M orders and 8.8M events; `shopdb_full`, about 50M rows) is used
+  unchanged; our own tables live in a separate database, `souqly_app`.
+- **Database topics, each with a script and evidence:** indexing and query analysis (T01/T02), transactions and locking
+  (T04/T05), partitioning (T06), backup and point-in-time recovery (T07), replication (T08), monitoring and alerts (T09),
+  tenant sharding, Elasticsearch search and a Kibana dashboard.
+
+## Architecture
+```
+                         React client (Vite, :5173)
+                                   |  /api
+                                   v
+                      Express API (Node 22, :4000)
+        modules: auth, admin, catalog, search, cart, orders, merchant
+             |             |               |                |
+             v             v               v                v
+   MySQL 8 (primary)    Redis 7      Elasticsearch 8     request logs
+   shopdb / shopdb_full sessions,    product search      (souqly-logs-*)
+   souqly_app           carts        + log index                |
+        |   \                                                    v
+        |    +--> shard 1 (optional MySQL, tenants moved by script)   collector -> souqly-health-*
+        |                                                          \-> Kibana dashboard + alert rules
+        +--> binary log -> backup scripts (full dump, binlog archive, PITR)
+```
+The API loads every folder in `server/src/modules/` (routes, optional event subscribers). Shared infrastructure is in
+`server/src/core/` (database pool, Redis, Elasticsearch, logging, errors, events).
+
+## Requirements
+| Tool | Version |
+|---|---|
+| OS | Windows 11 with WSL2 Ubuntu 24.04 (or any Linux) |
+| MySQL | 8.4 (the lab used 8.0); the course kit user `db102` as admin and the `app` user for the API |
+| Redis | 7 |
+| Node.js | 22 or newer |
+| Docker | for Elasticsearch 8 and Kibana 8 (about 1.5 GB of RAM); optional if you skip search and Kibana |
+
+Recommended for the full dataset: 8 GB RAM, of which at least 6 GB for WSL (`%UserProfile%\.wslconfig`: `memory=6GB`).
 
 ## Project structure
 ```
-server/             Express API — src/core (shared infrastructure), src/modules/<feature>
-client/             React SPA — src/core (shared UI), src/features/<feature>
-db/migrations/      creates the souqly_app database and its tables
-docs/               API reference (API_CONTRACT.md) and course schema summary (schema.sql)
+server/             Express API: src/core (shared), src/modules/<feature>
+client/             React SPA: src/core (shared UI), src/features/<feature>
+db/migrations/      souqly_app tables, indexes of the course schema (004), tenant shards (005, 006)
+docs/               API_CONTRACT.md, schema.sql, RELEASE.md, evidence/final/<objective>/
+scripts/            perf, concurrency, sharding, speed, backup, ops (and replication when added)
+monitoring/         Kibana dashboard export, traffic generator, README
+postman/            one collection per team member (newman)
 docker-compose.yml  Redis, Elasticsearch and Kibana for local development
 ```
 
-## Prerequisites
-- Node.js 22+
-- MySQL 8 loaded with the course dataset (db102-capstone-kit, **seed 42**) → `shopdb` and `shopdb_full`,
-  with the `app` user (SELECT/INSERT/UPDATE/DELETE) and an admin user (`db102`)
-- Redis 7 (local install or Docker)
-- Optional: Elasticsearch 8 + Kibana 8
-
-## Setup
+## Set up from zero
+### 1. The dataset
+Load the course kit (`db102-capstone-kit`, **seed 42**). The lab scale creates `shopdb` (about 14.4M rows, 20-35 minutes);
+the scale-1 load creates `shopdb_full` (about 50M rows, several hours; do it once and keep the machine awake). Follow the
+kit README (`scripts/setup.sh`, then `scripts/load.sh`). Check:
 ```bash
-# 1. Database — once, as the admin user
+mysql -u db102 -p -e "SELECT COUNT(*) FROM shopdb.orders"        # 1,200,000 for the lab scale
+```
+
+### 2. Database objects, in this order
+```bash
 mysql -u db102 -p < db/migrations/000_create_souqly_app.sql
 mysql -u db102 -p souqly_app < db/migrations/001_souqly_app_tables.sql
 mysql -u db102 -p souqly_app < db/migrations/002_checkout_idempotency.sql
 mysql -u db102 -p souqly_app < db/migrations/003_checkout_cart_cleanup.sql
+mysql -u db102 -p < db/migrations/004_indexes.sql          # only AFTER the T01 baseline measurement, see T01/T02
+mysql -u db102 -p souqly_app < db/migrations/005_tenant_shards.sql
+mysql -u db102 -p souqly_app < db/migrations/006_shard_directory.sql
+```
+Apply only the missing ones. Migration 003 is not repeatable. `004_indexes_down.sql` removes the six indexes of 004.
+Passing `-p` makes MySQL ask for the password; never put it in a file.
 
-# 2. Redis (+ Elasticsearch/Kibana) — or run redis-server locally
-docker compose up -d
+### 3. Redis, Elasticsearch, Kibana
+```bash
+docker compose up -d                       # redis, elasticsearch, kibana
+# or only the search stack: docker compose up -d --no-deps elasticsearch kibana   (run Redis from WSL)
+```
+Kibana: <http://localhost:5601>, Elasticsearch: <http://localhost:9200>.
 
-# 3. API
+### 4. The API
+```bash
 cd server
-cp .env.example .env          # set MYSQL_PASSWORD and SESSION_SECRET
+cp .env.example .env          # set MYSQL_PASSWORD (the app user) and SESSION_SECRET; .env is never committed
 npm install
 npm run seed:dev-accounts     # test logins (safe to re-run)
+npm run reindex               # fills the Elasticsearch product index
 npm run dev                   # http://localhost:4000/api/health
-
-# 4. Web client
-cd ../client
-npm install
-npm run dev                   # http://localhost:5173 (proxies /api to :4000)
 ```
-Apply migrations in order. For an existing database, run only missing migrations.
-Migration 003 is not repeatable: do not rerun it if `cart_revision` and
-`purchased_items` already exist in `souqly_app.checkout_idempotency`.
-
 On Windows with MySQL/Redis inside WSL, use `127.0.0.1` instead of `localhost` in `server/.env`.
-Kibana: http://localhost:5601 · Elasticsearch: http://localhost:9200
 
-## Test accounts
-Created by `npm run seed:dev-accounts`. Password for all: `Souqly123!`
+### 5. The web client
+```bash
+cd client && npm install && npm run dev      # http://localhost:5173 (proxies /api to :4000)
+```
+
+### Test accounts
+Created by `npm run seed:dev-accounts`; they exist only on a development database. The shared development password is set by
+the seed script (see `server/scripts/seed-dev-accounts.js`); do not reuse it anywhere.
 
 | Role | Email |
 |---|---|
 | admin | `admin@souqly.test` |
-| merchant | `merchant<tenantId>@souqly.test` — one per tenant (e.g. `merchant1@souqly.test` → stores 1 and 181) |
+| merchant | `merchant<tenantId>@souqly.test`, one per tenant (e.g. `merchant1@souqly.test` for stores 1 and 181) |
 | customer | the 5 customers with the most orders in the dataset (the script prints their emails) |
 
-New customers can register at `/register`. After 5 failed sign-ins an email is locked for 15 minutes;
-to unlock it in development: `redis-cli del login_fail:<email>`.
+New customers can register at `/register`. After 5 failed sign-ins an email is locked for 15 minutes; to unlock it in
+development: `redis-cli del login_fail:<email>`. With `DEV_AUTH=true` (never in production) a request can act as any user
+with the header `X-Dev-User: <role>:<accountId>[:<tenantId>:<storeId>]`.
 
-## Development login
-With `DEV_AUTH=true` in `server/.env` (never in production), a request can act as any user with the header
-`X-Dev-User: <role>:<accountId>[:<tenantId>:<storeId>]`, e.g. `merchant:2:1:1`.
-In the web client, the "dev as" field in the top bar sets it.
+### Run the tests
+There is no unit-test runner. The checks are the Postman collections (newman) and the scripted runs below:
+```bash
+cd postman && for f in *.postman_collection.json; do npx newman run "$f"; done      # API running on :4000
+```
+
+## Run each objective
+Every script saves its measurement as a text file in `docs/evidence/final/<objective>/` (command, output, date, machine, MySQL
+version, buffer pool, row counts). Use `MYSQL_USER=<admin> MYSQL_PWD=...` on the command line, never in a file.
+`INDEX.md` in that folder maps each objective to its evidence and its video minute.
+
+### T01 and T02: slow queries, indexes (`scripts/perf`)
+```bash
+MYSQL_USER=db102 MYSQL_PWD='<password>' scripts/perf/run-full.sh baseline     # before migration 004: workload, top-10, EXPLAIN ANALYZE, write cost, sizes
+mysql -u db102 -p < db/migrations/004_indexes.sql
+MYSQL_USER=db102 MYSQL_PWD='<password>' scripts/perf/run-full.sh after        # the same runs with the six indexes
+```
+Expected: `baseline` shows a few queries on `orders`/`events` with p95 of seconds and timeouts in the workload; `after` shows the
+same queries with p95 of milliseconds, no timeouts, and the extra write cost of the indexes (`write-cost`). Set `DURATION=20`
+for a quick check, `TARGET=full` for `shopdb_full` (when the kit supports it).
+
+### T04 and T05: transactions and concurrency
+```bash
+cd server && T05_LOCAL_TEST=1 node ../scripts/concurrency/workers.mjs 50 60
+```
+Expected: 50 workers for 60 s of checkouts and cancellations; SQL checks for stock, order items and payments pass; deadlocks
+retried (error 1213). Results: `docs/evidence/final/t05/`. *To be completed by the owner of T04/T05 (script names:
+`scripts/concurrency/`).*
+
+### T06: partitioning
+*To be completed by the owner of T06.* Planned: a migration that partitions the big table(s) and an EXPLAIN comparison. Note
+that migration numbers 005 and 006 are already taken by sharding, so the partitioning migration is the next free number (007).
+
+### Sharding (`scripts/sharding`)
+```bash
+cd server && SHARD1_MYSQL_PASSWORD='<password>' node ../scripts/sharding/move-tenant.mjs 9
+```
+Copies and verifies one tenant to the second MySQL instance (run with application writes paused); set `SHARDING_ENABLED=true`
+to route by tenant. Results: `docs/evidence/final/sharding/`.
+
+### T07: backup and point-in-time recovery (`scripts/backup`)
+```bash
+sudo scripts/backup/enable-binlog-gtid.sh      # binary log ROW, GTID on, sync_binlog=1, 7-day retention (restarts MySQL)
+sudo scripts/backup/install-cron.sh            # daily full backup 02:00, binlog archive every 15 minutes
+sudo scripts/backup/pitr-drill.sh              # backup -> mistake (price = 0) -> find it in the binlog -> restore -> prices back
+sudo scripts/backup/schedule-evidence.sh       # crontab, run log, checksums
+```
+Expected: the drill ends with `RESULT prices restored exactly: YES` and `6 of 6` orders still present, with every step timed.
+See `scripts/backup/pitr-drill.md` and `docs/evidence/final/t07/SUMMARY.md` (RPO/RTO).
+
+### T08: replication
+*To be completed by the owner of T08* (planned folder: `scripts/replication/`: set up a replica with GTID, measure lag, failover).
+
+### T09: operations, dashboard and alerts (`scripts/ops`, `monitoring`)
+```bash
+node scripts/ops/collector.mjs &                                   # health samples every 15 s -> Elasticsearch
+node monitoring/traffic.mjs http://localhost:4000 120              # demo traffic
+curl -X POST "http://localhost:5601/api/saved_objects/_import?overwrite=true" -H "kbn-xsrf: true" --form file=@monitoring/kibana-dashboard.ndjson
+KIBANA_URL=http://localhost:5601 scripts/ops/create-alerts.sh      # six alert rules
+sudo scripts/ops/redis-drill.sh                                    # stop Redis -> alert fires -> start Redis -> recovers
+```
+Expected: the dashboard **Souqly platform health** shows the status tiles at 1; during the drill the Redis tile goes to 0 and the
+alerts table shows `firing`, then `recovered`. See `monitoring/README.md` and `docs/evidence/final/t09/SUMMARY.md`.
+
+### Elasticsearch search and Kibana
+Search results come from the product index (`npm run reindex`); with Elasticsearch stopped the storefront search shows its
+unavailable state and the rest keeps working. Request logs go to `souqly-logs-*` when `SHIP_LOGS=true`.
+
+### Shopper flow benchmark
+```bash
+cd server && SHOPPER_LOCAL_TEST=1 node ../scripts/speed/checkout.mjs
+```
+Expected: 30 sequential checkouts, checkout p95 below 1,000 ms. Results: `docs/evidence/final/speed/`.
+
+## Release
+`docs/RELEASE.md`: migration order, health check after a deploy, rollback.
+
+## Troubleshooting
+| Symptom | Fix |
+|---|---|
+| `/api/health` shows `redis: down` | start Redis (`sudo service redis-server start`); with Docker, `docker compose up -d redis` |
+| API cannot reach MySQL from Windows | use `127.0.0.1`, not `localhost`, in `server/.env`; check `MYSQL_PASSWORD` for the `app` user |
+| Login says locked | `redis-cli del login_fail:<email>` |
+| WSL: `HCS_E_HYPERV_NOT_INSTALLED` | run `bcdedit /set hypervisorlaunchtype auto` as administrator, reboot (and enable virtualization in the BIOS) |
+| MySQL restarts when WSL is idle | keep one WSL session open during measurements (`wsl -- sleep 86400`); counters in `performance_schema` are lost on a restart |
+| Elasticsearch exits at start | give WSL/Docker more memory (`memory=6GB` in `.wslconfig`); the compose file uses a 512 MB heap |
+| Kibana rules cannot be created | Kibana needs `XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY` (set in `docker-compose.yml`); recreate the container after changing it |
+| `run-full.sh` refuses to run | the state of migration 004 does not match the mode; roll back with `004_indexes_down.sql` or set `FORCE=1` |
+| Windows line endings break a `.sh` script | `git config core.autocrlf input` and check out again (`.gitattributes` keeps scripts on LF) |
