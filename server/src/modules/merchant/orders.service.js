@@ -55,8 +55,7 @@ export async function getOrder(tenantId, storeId, id) {
 }
 
 export async function changeStatus(tenantId, storeId, id, to) {
-  let restored = false;
-  await withTransaction(async (tx) => {
+  const restored = await withTransaction(async (tx) => {
     const order = await repo.lockOrder(tenantId, storeId, id, tx.query);
     if (!order) throw notFound('Order');
     if (!canMerchantTransition(order.status, to)) {
@@ -69,8 +68,9 @@ export async function changeStatus(tenantId, storeId, id, to) {
     if (to === ORDER_STATUS.CANCELLED && restoresStockOnCancel(order.status)) {
       await repo.restoreStock(tenantId, id, tx.query);
       await repo.deleteAuthorizedPayment(tenantId, id, tx.query);
-      restored = true;
+      return true;
     }
+    return false;
   });
   if (restored) {
     const items = await repo.findItems(tenantId, id);
