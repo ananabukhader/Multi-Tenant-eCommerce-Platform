@@ -1,0 +1,124 @@
+# Full dataset load report
+date: 2026-12-19T00:13:19+02:00
+machine: demo laptop | CPU: 12th Gen Intel(R) Core(TM) i7-12700H (20 logical) | RAM given to WSL: 11Gi
+MySQL: 8.4.13 | buffer pool: 6.250000000000 GB (configured 6G) | redo capacity: 2G | flush_log_at_trx_commit=1 | sync_binlog=1 | binlog+GTID ON
+
+## Commands
+python3 generator/generate.py --scale 0.70 --seed 42 --out data      # 140 s, 4.69 GB CSV
+DB102_USER=<admin> DB102_PASSWORD=<password> scripts/load.sh          # loads data/ into shopdb
+
+## Load output (paths shortened)
+nohup: ignoring input
+== lab: loading data/ into database shopdb
+== schema
+== data (the slow part: ~2 min for lab, 15-40 min for full)
+Table	Op	Msg_type	Msg_text
+shopdb.tenants	analyze	status	OK
+shopdb.stores	analyze	status	OK
+shopdb.products	analyze	status	OK
+shopdb.customers	analyze	status	OK
+shopdb.orders	analyze	status	OK
+shopdb.order_items	analyze	status	OK
+shopdb.payments	analyze	status	OK
+shopdb.events	analyze	status	OK
+== loaded in 330s
+== verify
++-------------+----------+
+| tbl         | rows_    |
++-------------+----------+
+| tenants     |      180 |
+| stores      |      200 |
+| products    |    41993 |
+| customers   |  1050001 |
+| orders      |  4200000 |
+| order_items | 10074286 |
+| payments    |  4183440 |
+| events      | 30799995 |
++-------------+----------+
++----------+---------------------------------------+---------+-------------------+
+| store_id | name                                  | orders_ | pct_of_all_orders |
++----------+---------------------------------------+---------+-------------------+
+|        1 | Rodriguez Figueroa and Sanchez Market |  504134 |             12.00 |
+|        2 | Doyle Ltd Shop                        |  216077 |              5.14 |
+|        3 | Mcclain Miller and Henderson Store    |  210999 |              5.02 |
+|        4 | Davis and Sons Shop                   |  173886 |              4.14 |
+|        5 | Guzman Hoffman and Baldwin Outlet     |  123491 |              2.94 |
+|        6 | Gardner Robinson and Lawrence Online  |  115368 |              2.75 |
+|        7 | Blake and Sons Outlet                 |  103815 |              2.47 |
+|        8 | Henderson Ramirez and Lewis Outlet    |   95666 |              2.28 |
+|        9 | Garcia-James Online                   |   92937 |              2.21 |
+|       10 | Abbott-Munoz Outlet                   |   87039 |              2.07 |
++----------+---------------------------------------+---------+-------------------+
++---------------------+---------------------+----------------+
+| first_order         | last_order          | orders_per_day |
++---------------------+---------------------+----------------+
+| 2024-09-01 00:00:12 | 2026-09-12 23:59:31 |      5668.0162 |
++---------------------+---------------------+----------------+
++-----------+---------+------+
+| status    | n       | pct  |
++-----------+---------+------+
+| delivered | 2386726 | 56.8 |
+| shipped   |  603579 | 14.4 |
+| paid      |  436336 | 10.4 |
+| fulfilled |  351210 |  8.4 |
+| cancelled |  205735 |  4.9 |
+| refunded  |  123516 |  2.9 |
+| pending   |   92898 |  2.2 |
++-----------+---------+------+
++-------------+--------------------------+----------------+------------+
+| TABLE_NAME  | INDEX_NAME               | columns_       | NON_UNIQUE |
++-------------+--------------------------+----------------+------------+
+| customers   | PRIMARY                  | id             |          0 |
+| customers   | uq_customers_store_email | store_id,email |          0 |
+| events      | PRIMARY                  | id             |          0 |
+| order_items | fk_items_order           | order_id       |          1 |
+| order_items | fk_items_product         | product_id     |          1 |
+| order_items | PRIMARY                  | id             |          0 |
+| orders      | fk_orders_customer       | customer_id    |          1 |
+| orders      | fk_orders_store          | store_id       |          1 |
+| orders      | PRIMARY                  | id             |          0 |
+| payments    | fk_payments_order        | order_id       |          1 |
+| payments    | PRIMARY                  | id             |          0 |
+| products    | PRIMARY                  | id             |          0 |
+| products    | uq_products_store_sku    | store_id,sku   |          0 |
+| stores      | fk_stores_tenant         | tenant_id      |          1 |
+| stores      | PRIMARY                  | id             |          0 |
+| stores      | uq_stores_slug           | slug           |          0 |
+| tenants     | PRIMARY                  | id             |          0 |
++-------------+--------------------------+----------------+------------+
++-------------+----------+----------+----------+
+| TABLE_NAME  | est_rows | total_mb | index_mb |
++-------------+----------+----------+----------+
+| events      | 30669262 |     2978 |        0 |
+| order_items |  9783666 |     1193 |      574 |
+| orders      |  4067740 |      725 |      232 |
+| payments    |  4058444 |      526 |      191 |
+| customers   |  1040378 |      199 |       79 |
+| products    |    42003 |        6 |        2 |
+| stores      |      200 |        0 |        0 |
+| tenants     |      180 |        0 |        0 |
++-------------+----------+----------+----------+
+
+## Exact COUNT(*) per table
+t	n
+tenants	180
+stores	200
+products	41993
+customers	1050001
+orders	4200000
+order_items	10074286
+payments	4183440
+events	30799995
+## Total rows and speed
+total rows = 50350095; load time 330 s; about 152576 rows/s
+
+## Data and index size per table (MB)
+TABLE_NAME	data_mb	index_mb
+events	2978	0
+order_items	619	574
+orders	493	232
+payments	335	191
+customers	120	79
+products	5	2
+stores	0	0
+tenants	0	0
