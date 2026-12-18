@@ -1,0 +1,211 @@
+# Workload and ranking: after
+date_utc:        2026-12-18 22:46:32
+date_local:      2026-12-19 00:46:32 +0200
+command:         MYSQL_USER=db102 MYSQL_PWD=*** MYSQL_HOST=127.0.0.1 MYSQL_DB=shopdb scripts/perf/baseline.sh t02 after (THREADS=4 DURATION=300)
+database:        shopdb on 127.0.0.1:3306
+cpu:             12th Gen Intel(R) Core(TM) i7-12700H, 20 logical CPUs
+ram_given_to_wsl: 11959 MB total, 3578 MB available
+os:              Linux 6.18.58.1-microsoft-standard-WSL2
+mysql_version:   8.4.13
+buffer_pool_mb:  6400
+flush_log_at_trx_commit: 1   isolation: REPEATABLE-READ
+server_uptime_s: 3024
+row_counts (exact COUNT(*)):
+  tenants      180
+  stores       200
+  products     41993
+  customers    1050001
+  orders       4200000
+  order_items  10074286
+  payments     4183440
+  events       30800162
+  (counting took 9 s)
+
+## 1. Reset the statement digests
+TRUNCATE TABLE performance_schema.events_statements_summary_by_digest;
+
+## 2. Workload
+command: cd KIT_DIR && python3 workload/run_workload.py --threads 4 --duration 300 
+target lab: 127.0.0.1:3306/shopdb - sampling parameters from the live data ...
+200 stores, 4,200,000 orders, 30,865,696 events. Running 21 query shapes on 4 threads for 300s ...
+      3s     4,125 statements
+      8s    10,905 statements
+     13s    17,598 statements
+     18s    23,956 statements
+     23s    30,906 statements
+     28s    38,210 statements
+     30s    45,950 statements
+     35s    53,076 statements
+     40s    60,104 statements
+     45s    67,949 statements
+     50s    75,502 statements
+     55s    82,015 statements
+     58s    88,818 statements
+     63s    95,798 statements
+     68s   102,832 statements
+     73s   110,449 statements
+     78s   116,869 statements
+     83s   124,410 statements
+     86s   131,296 statements
+     91s   137,911 statements
+     96s   144,880 statements
+    101s   151,103 statements
+    106s   157,971 statements
+    111s   164,515 statements
+    114s   171,149 statements
+    119s   178,617 statements
+    124s   185,664 statements
+    129s   192,663 statements
+    134s   199,625 statements
+    139s   206,157 statements
+    141s   213,210 statements
+    146s   219,516 statements
+    151s   226,659 statements
+    156s   233,714 statements
+    161s   240,740 statements
+    166s   247,689 statements
+    169s   254,411 statements
+    174s   260,914 statements
+    179s   267,787 statements
+    184s   275,279 statements
+    189s   282,776 statements
+    194s   289,001 statements
+    197s   295,735 statements
+    202s   302,518 statements
+    207s   309,352 statements
+    212s   316,191 statements
+    217s   322,698 statements
+    222s   328,846 statements
+    224s   336,022 statements
+    229s   343,161 statements
+    234s   350,289 statements
+    239s   356,820 statements
+    244s   363,205 statements
+    249s   370,281 statements
+    252s   376,730 statements
+    257s   383,697 statements
+    262s   390,414 statements
+    267s   397,111 statements
+    272s   404,294 statements
+    277s   410,794 statements
+    280s   417,592 statements
+    285s   423,710 statements
+    290s   429,630 statements
+    295s   435,398 statements
+    300s   441,545 statements
+    305s   441,876 statements
+
+query                          execs   t/o  err    avg ms    p95 ms    max ms   total s
+order_search_by_city            7733     0    0      46.4      76.2      1143     358.7
+top_products_store              7596     0    0      38.0     169.0       340     288.5
+daily_revenue_platform          3763     0    0      72.1     114.3       169     271.2
+insert_event                   23092     0    0       3.0       4.2        27      68.5
+customer_search_lastname       11578     0    0       5.7      14.0       139      65.5
+abandoned_checkouts             1892     0    0      17.1      76.8       186      32.4
+recent_orders_store            34611     0    0       0.9       1.2        11      32.0
+events_by_type_store            3914     0    0       7.7      36.3        67      30.3
+order_items_for_order          54088     0    0       0.5       0.8         6      25.3
+store_orders_by_status         19280     0    0       1.2       2.1        36      23.3
+store_dashboard_kpis           15507     0    0       1.2       4.5        13      19.0
+order_by_id                    69535     0    0       0.3       0.5         3      19.0
+payments_for_order             30804     0    0       0.4       0.8         5      13.3
+product_by_sku                 38431     0    0       0.3       0.4         3      10.4
+customer_order_history         26922     0    0       0.4       0.7         3      10.3
+customer_by_email              31274     0    0       0.3       0.5         3       8.6
+order_by_number                23215     0    0       0.3       0.5         3       6.6
+store_by_slug                  23225     0    0       0.3       0.4         2       5.9
+events_for_session             11550     0    0       0.4       0.6         3       4.1
+product_view_funnel             3866     0    0       0.5       1.0        32       2.1
+
+441876 statements in 305s = 1450 statements/s (client-side view; now compare with sys.statement_analysis)
+
+## 3. Summary of the run
+statements=441876 seconds=305 statements_per_second=1450 timeouts=0
+
+## 4. Top-10 statements by total time (performance_schema, schema shopdb)
+Workload statements only (they carry the MAX_EXECUTION_TIME hint, or are the insert). Times in ms, p95 'overflow' = counter overflow.
++----+------------------------------------------------------------------------+-------+------------+-----------+-------------------+---------------+--------+----------+------------+-----------+
+| n  | statement                                                              | calls | total_s    | avg_ms    | rows_examined_avg | rows_sent_avg | p95_ms | no_index | tmp_tables | sort_rows |
++----+------------------------------------------------------------------------+-------+------------+-----------+-------------------+---------------+--------+----------+------------+-----------+
+|  1 | SELECT `id` , `title` , `price` , `stock_qty` FROM `products` WHERE `s | 38431 | 18446740.7 | 479996463 |                 1 |             1 | 0.2    |        0 |          0 |         0 |
+|  2 | SELECT `id` , `order_number` , `total` , `created_at` FROM `orders` WH |  7733 |      326.8 |      42.3 |             25389 |            41 | 79.4   |        0 |          0 |         0 |
+|  3 | SELECT `p` . `id` , `p` . `title` , SUM ( `oi` . `quantity` ) AS `qty` |  7596 |      278.9 |      36.7 |             23174 |            10 | 182    |        0 |       7596 |     75957 |
+|  4 | SELECT DATE ( `created_at` ) AS `d` , COUNT ( * ) AS `orders_` , SUM ( |  3763 |      260.1 |      69.1 |            137184 |            19 | 114.8  |        0 |       3763 |     69920 |
+|  5 | INSERT INTO EVENTS ( `tenant_id` , `store_id` , `customer_id` , `sessi | 23092 |       56.7 |       2.5 |                 0 |             0 | 4.2    |        0 |          0 |         0 |
+|  6 | SELECT `id` , `email` , `first_name` , `last_name` FROM `customers` WH | 11578 |       54.8 |       4.7 |              3418 |            18 | 13.8   |        0 |          0 |         0 |
+|  7 | SELECT `event_type` , COUNT ( * ) FROM EVENTS WHERE `store_id` = ? AND |  3914 |       27.3 |         7 |             12604 |             7 | 36.3   |        0 |       3914 |         0 |
+|  8 | SELECT COUNT ( * ) FROM EVENTS `e` WHERE `e` . `store_id` = ? AND `e`  |  1892 |       23.8 |      12.6 |              5663 |             1 | 79.4   |        0 |          0 |         0 |
+|  9 | SELECT `oi` . `id` , `oi` . `quantity` , `oi` . `unit_price` , `oi` .  | 54088 |       20.2 |       0.4 |                 5 |             2 | 0.6    |        0 |          0 |         0 |
+| 10 | SELECT COUNT ( * ) , SUM ( `total` ) , AVG ( `total` ) FROM `orders` W | 15507 |       18.5 |       1.2 |              3436 |             1 | 4.4    |        0 |          0 |         0 |
++----+------------------------------------------------------------------------+-------+------------+-----------+-------------------+---------------+--------+----------+------------+-----------+
+
+## 5. Kit ranking (sql/analysis.sql)
+command: KIT_DIR/scripts/db.sh --table < KIT_DIR/sql/analysis.sql
++-------------------------------------------------------------------+------------+---------------+-------------+-------------+-------------------+---------------+-----------+-----------------+-------------+
+| query                                                             | exec_count | total_latency | avg_latency | max_latency | rows_examined_avg | rows_sent_avg | full_scan | tmp_disk_tables | rows_sorted |
++-------------------------------------------------------------------+------------+---------------+-------------+-------------+-------------------+---------------+-----------+-----------------+-------------+
+| SELECT /*+ MAX_EXECUTION_TIME  ... E `store_id` = ? AND `sku` = ? |      38431 | 213.50 d      | 5.56 d      | 213.50 d    |                 1 |             1 |           |               0 |           0 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... R BY `created_at` DESC LIMIT ? |       7733 | 5.45 min      | 42.26 ms    | 213.50 d    |             25389 |            41 |           |               0 |           0 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... e` ORDER BY `qty` DESC LIMIT ? |       7596 | 4.65 min      | 36.72 ms    | 213.50 d    |             23174 |            10 |           |               0 |       75957 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... ...) GROUP BY `d` ORDER BY `d` |       3763 | 4.34 min      | 69.13 ms    | 213.50 d    |            137184 |            19 |           |               0 |       69920 |
+| INSERT INTO EVENTS ( `tenant_i ... , `occurred_at` ) VALUES (...) |      23092 | 56.66 s       | 2.45 ms     | 213.50 d    |                 0 |             0 |           |               0 |           0 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... AND `last_name` LIKE ? LIMIT ? |      11578 | 54.75 s       | 4.73 ms     | 213.50 d    |              3418 |            18 |           |               0 |           0 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... SI_DAY ) GROUP BY `event_type` |       3914 | 27.29 s       | 6.97 ms     | 213.50 d    |             12604 |             7 |           |               0 |           0 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... ` AND `x` . `event_type` = ? ) |       1892 | 23.82 s       | 12.59 ms    | 213.50 d    |              5663 |             1 |           |               0 |           0 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... d` WHERE `oi` . `order_id` = ? |      54088 | 20.20 s       | 373.52 us   | 1.82 s      |                 5 |             2 |           |               0 |           0 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... ( ? , INTERVAL ? SQL_TSI_DAY ) |      15507 | 18.49 s       | 1.19 ms     | 1.83 s      |              3436 |             1 |           |               0 |           0 |
++-------------------------------------------------------------------+------------+---------------+-------------+-------------+-------------------+---------------+-----------+-----------------+-------------+
++-------------------------------------------------------------------+------------+-------------------+---------------+-------------------+
+| query                                                             | exec_count | rows_examined_avg | rows_sent_avg | examined_per_sent |
++-------------------------------------------------------------------+------------+-------------------+---------------+-------------------+
+| SELECT /*+ MAX_EXECUTION_TIME  ... ...) GROUP BY `d` ORDER BY `d` |       3763 |            137184 |            19 |              7220 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... ` AND `x` . `event_type` = ? ) |       1892 |              5663 |             1 |              5663 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... ( ? , INTERVAL ? SQL_TSI_DAY ) |      15507 |              3436 |             1 |              3436 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... e` ORDER BY `qty` DESC LIMIT ? |       7596 |             23174 |            10 |              2317 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... SI_DAY ) GROUP BY `event_type` |       3914 |             12604 |             7 |              1801 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... R BY `created_at` DESC LIMIT ? |       7733 |             25389 |            41 |               619 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... t_id` = ? AND `event_type` = ? |       3866 |               275 |             1 |               275 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... AND `last_name` LIKE ? LIMIT ? |      11578 |              3418 |            18 |               190 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... d` WHERE `oi` . `order_id` = ? |      54088 |                 5 |             2 |                 3 |
+| SELECT /*+ MAX_EXECUTION_TIME  ... R BY `created_at` DESC LIMIT ? |      26922 |                 8 |             4 |                 2 |
++-------------------------------------------------------------------+------------+-------------------+---------------+-------------------+
++--------------------------------------------------------------------------------------------+-------+--------+--------+---------+
+| query                                                                                      | execs | p95_ms | p99_ms | total_s |
++--------------------------------------------------------------------------------------------+-------+--------+--------+---------+
+| SELECT `store_id` , COUNT ( * ) FROM `orders` GROUP BY `store_id`                          |     1 |  363.1 |  363.1 |     0.3 |
+| SELECT /*+ MAX_EXECUTION_TIME (?) */ `p` . `id` , `p` . `title` , SUM ( `oi` . `quantity`  |  7596 |    182 |  239.9 |   278.9 |
+| SELECT `order_number` FROM `orders` WHERE `id` IN (...)                                    |     1 |  151.4 |  151.4 |     0.1 |
+| SELECT /*+ MAX_EXECUTION_TIME (?) */ DATE ( `created_at` ) AS `d` , COUNT ( * ) AS `orders |  3763 |  114.8 |  131.8 |   260.1 |
+| SELECT `session_id` FROM EVENTS WHERE `id` IN (...)                                        |     1 |  109.6 |  109.6 |     0.1 |
+| SELECT /*+ MAX_EXECUTION_TIME (?) */ `id` , `order_number` , `total` , `created_at` FROM ` |  7733 |   79.4 |    100 |   326.8 |
+| SELECT /*+ MAX_EXECUTION_TIME (?) */ COUNT ( * ) FROM EVENTS `e` WHERE `e` . `store_id` =  |  1892 |   79.4 |  114.8 |    23.8 |
+| SELECT `store_id` , `email` , `last_name` , `city` FROM `customers` WHERE `id` IN (...)    |     1 |   72.4 |   72.4 |     0.1 |
+| SELECT `store_id` , `sku` FROM `products` WHERE `id` IN (...)                              |     1 |     38 |     38 |       0 |
+| SELECT /*+ MAX_EXECUTION_TIME (?) */ `event_type` , COUNT ( * ) FROM EVENTS WHERE `store_i |  3914 |   36.3 |   52.5 |    27.3 |
++--------------------------------------------------------------------------------------------+-------+--------+--------+---------+
++-------------------------------------------------------------------+------------+-------------------+-----------------+------------------------+---------------+
+| query                                                             | exec_count | memory_tmp_tables | disk_tmp_tables | tmp_tables_to_disk_pct | total_latency |
++-------------------------------------------------------------------+------------+-------------------+-----------------+------------------------+---------------+
+| SELECT /*+ MAX_EXECUTION_TIME  ... e` ORDER BY `qty` DESC LIMIT ? |       7596 |              7596 |               0 |                      0 | 4.65 min      |
+| SELECT /*+ MAX_EXECUTION_TIME  ... SI_DAY ) GROUP BY `event_type` |       3914 |              3914 |               0 |                      0 | 27.29 s       |
+| SELECT /*+ MAX_EXECUTION_TIME  ... t_id` = ? AND `event_type` = ? |       3866 |              3866 |               0 |                      0 | 1.60 s        |
+| SELECT /*+ MAX_EXECUTION_TIME  ... ...) GROUP BY `d` ORDER BY `d` |       3763 |              3763 |               0 |                      0 | 4.34 min      |
++-------------------------------------------------------------------+------------+-------------------+-----------------+------------------------+---------------+
++-------------------------------------------------------------------+------------+-------------+-------------------+---------------+
+| query                                                             | exec_count | rows_sorted | sort_merge_passes | total_latency |
++-------------------------------------------------------------------+------------+-------------+-------------------+---------------+
+| SELECT /*+ MAX_EXECUTION_TIME  ... e` ORDER BY `qty` DESC LIMIT ? |       7596 |       75957 |                 0 | 4.65 min      |
+| SELECT /*+ MAX_EXECUTION_TIME  ... ...) GROUP BY `d` ORDER BY `d` |       3763 |       69920 |                 0 | 4.34 min      |
+| SELECT /*+ MAX_EXECUTION_TIME  ... R BY `created_at` DESC LIMIT ? |      26922 |      102067 |                 0 | 5.75 s        |
+| SELECT QUERY , `exec_count` ,  ... alysis` WHERE `db` = ? LIMIT ? |          1 |          10 |                 0 | 10.18 ms      |
+| SELECT QUERY , `exec_count` ,  ... xamined_per_sent` DESC LIMIT ? |          1 |          10 |                 0 | 879.13 us     |
+| SELECT QUERY , `exec_count` ,  ... tables` WHERE `db` = ? LIMIT ? |          1 |           4 |                 0 | 863.32 us     |
+| SELECT LEFT ( `DIGEST_TEXT` ,  ...  BY `QUANTILE_95` DESC LIMIT ? |          1 |          10 |                 0 | 507.81 us     |
++-------------------------------------------------------------------+------------+-------------+-------------------+---------------+
++--------+---------+-----------------+-------------------------------------------------------------------+-------------------+---------------+
+| thd_id | conn_id | user            | current_statement                                                 | statement_latency | rows_examined |
++--------+---------+-----------------+-------------------------------------------------------------------+-------------------+---------------+
+|    315 |     176 | db102@localhost | SELECT thd_id, conn_id, user,  ... RDER BY statement_latency DESC | 10.20 ms          |             0 |
++--------+---------+-----------------+-------------------------------------------------------------------+-------------------+---------------+
+
+evidence: docs/evidence/final/t02/after-workload-20261218T224622Z.txt

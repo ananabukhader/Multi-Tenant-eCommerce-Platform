@@ -1,0 +1,57 @@
+# Write cost: 20000-row INSERT ... SELECT, rolled back (after)
+date_utc:        2026-12-18 22:51:42
+date_local:      2026-12-19 00:51:42 +0200
+command:         MYSQL_USER=db102 MYSQL_PWD=*** MYSQL_HOST=127.0.0.1 MYSQL_DB=shopdb scripts/perf/write-cost.sh t02 after (ROWS=20000 RUNS=3)
+database:        shopdb on 127.0.0.1:3306
+cpu:             12th Gen Intel(R) Core(TM) i7-12700H, 20 logical CPUs
+ram_given_to_wsl: 11959 MB total, 3456 MB available
+os:              Linux 6.18.58.1-microsoft-standard-WSL2
+mysql_version:   8.4.13
+buffer_pool_mb:  6400
+flush_log_at_trx_commit: 1   isolation: REPEATABLE-READ
+server_uptime_s: 3334
+row_counts (exact COUNT(*)):
+  tenants      180
+  stores       200
+  products     41993
+  customers    1050001
+  orders       4200000
+  order_items  10074286
+  payments     4183440
+  events       30800162
+  (counting took 9 s)
+
+indexes now on orders/events:
++------------+----------------------+----------------------------------+
+| TABLE_NAME | INDEX_NAME           | columns_                         |
++------------+----------------------+----------------------------------+
+| events     | ix_events_product    | product_id,event_type,session_id |
+| events     | ix_events_session    | session_id,occurred_at           |
+| events     | ix_events_store_time | store_id,occurred_at,event_type  |
+| events     | PRIMARY              | id                               |
+| orders     | fk_orders_customer   | customer_id                      |
+| orders     | fk_orders_store      | store_id                         |
+| orders     | ix_orders_created    | created_at,status,total          |
+| orders     | ix_orders_store_time | store_id,created_at,status,total |
+| orders     | PRIMARY              | id                               |
+| orders     | uq_orders_number     | order_number                     |
++------------+----------------------+----------------------------------+
+
+source rows: events id 100001..120000, orders id 100001..120000
+
+-- events: warm-up run (not counted)
+   rows insert_ms rollback_ms: 20000 3522 1611
+-- events: run 1  (rows insert_ms rollback_ms): 20000 1718 1531
+-- events: run 2  (rows insert_ms rollback_ms): 20000 1821 1388
+-- events: run 3  (rows insert_ms rollback_ms): 20000 1737 1453
+median_insert_ms[events]: 1737   (runs: 1718 1821 1737)
+
+-- orders: warm-up run (not counted)
+   rows insert_ms rollback_ms: 20000 1665 407
+-- orders: run 1  (rows insert_ms rollback_ms): 20000 589 393
+-- orders: run 2  (rows insert_ms rollback_ms): 20000 541 409
+-- orders: run 3  (rows insert_ms rollback_ms): 20000 532 407
+median_insert_ms[orders]: 541   (runs: 589 541 532)
+
+check: leftover test rows (must be 0): 0
+evidence: docs/evidence/final/t02/after-write-cost-20261218T224622Z.txt
