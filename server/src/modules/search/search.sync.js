@@ -12,7 +12,7 @@ const REPLAY_CHUNK = 500;
 
 /**
  * @param {{
- *   es: { bulk: Function, updateByQuery: Function },
+ *   es: { bulk: Function, updateByQuery: Function, indices: { refresh: Function } },
  *   searchRepo: ReturnType<typeof import('./search.repository.js').createSearchRepository>,
  *   redis: { isReady: boolean, zAdd: Function, zRemRangeByScore: Function, zRangeByScore: Function },
  *   logger: { info: Function, warn: Function },
@@ -57,6 +57,8 @@ export function createSearchSync({ es, searchRepo, redis, logger, now = Date.now
 
     async setStoreActive(storeId, active, { index = PRODUCTS_ALIAS, record = true } = {}) {
       if (record) await remember([`s:${storeId}`]);
+      // update_by_query only sees refreshed documents: make recent product writes visible first
+      await es.indices.refresh({ index });
       const res = await es.updateByQuery({
         index,
         conflicts: 'proceed',
