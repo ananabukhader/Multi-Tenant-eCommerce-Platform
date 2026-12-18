@@ -1,0 +1,394 @@
+# EXPLAIN ANALYZE of the top-10 queries: after
+date_utc:        2026-12-18 22:51:39
+date_local:      2026-12-19 00:51:39 +0200
+command:         MYSQL_USER=db102 MYSQL_PWD=*** MYSQL_HOST=127.0.0.1 MYSQL_DB=shopdb scripts/perf/explain-top10.sh t02 after (RUNS=3)
+database:        shopdb on 127.0.0.1:3306
+cpu:             12th Gen Intel(R) Core(TM) i7-12700H, 20 logical CPUs
+ram_given_to_wsl: 11959 MB total, 3459 MB available
+os:              Linux 6.18.58.1-microsoft-standard-WSL2
+mysql_version:   8.4.13
+buffer_pool_mb:  6400
+flush_log_at_trx_commit: 1   isolation: REPEATABLE-READ
+server_uptime_s: 3331
+row_counts (exact COUNT(*)):
+  tenants      180
+  stores       200
+  products     41993
+  customers    1050001
+  orders       4200000
+  order_items  10074286
+  payments     4183440
+  events       30800162
+  (counting took 9 s)
+
+parameters: store_id=1 product_id=1 anchor_date=2026-09-13 session_id=41287b317406bd5309cbebf001e52578 order_number=S003-00000248
+indexes now on orders/events:
++------------+----------------------+----------------------------------+
+| TABLE_NAME | INDEX_NAME           | columns_                         |
++------------+----------------------+----------------------------------+
+| events     | ix_events_product    | product_id,event_type,session_id |
+| events     | ix_events_session    | session_id,occurred_at           |
+| events     | ix_events_store_time | store_id,occurred_at,event_type  |
+| events     | PRIMARY              | id                               |
+| orders     | fk_orders_customer   | customer_id                      |
+| orders     | fk_orders_store      | store_id                         |
+| orders     | ix_orders_created    | created_at,status,total          |
+| orders     | ix_orders_store_time | store_id,created_at,status,total |
+| orders     | PRIMARY              | id                               |
+| orders     | uq_orders_number     | order_number                     |
++------------+----------------------+----------------------------------+
+
+================ Q1 events_for_session ================
+SELECT id, event_type, product_id, occurred_at FROM events WHERE session_id = '41287b317406bd5309cbebf001e52578' ORDER BY occurred_at
+
+-- EXPLAIN (type / key / rows / Extra: look for filesort and temporary)
++----+-------------+--------+------------+------+-------------------+-------------------+---------+-------+------+----------+-----------------------+
+| id | select_type | table  | partitions | type | possible_keys     | key               | key_len | ref   | rows | filtered | Extra                 |
++----+-------------+--------+------------+------+-------------------+-------------------+---------+-------+------+----------+-----------------------+
+|  1 | SIMPLE      | events | NULL       | ref  | ix_events_session | ix_events_session | 128     | const |    5 |   100.00 | Using index condition |
++----+-------------+--------+------------+------+-------------------+-------------------+---------+-------+------+----------+-----------------------+
+
+-- EXPLAIN ANALYZE run 1
+*************************** 1. row ***************************
+EXPLAIN: -> Index lookup on events using ix_events_session (session_id='41287b317406bd5309cbebf001e52578'), with index condition: (`events`.session_id = '41287b317406bd5309cbebf001e52578')  (cost=5.42 rows=5) (actual time=0.058..0.0608 rows=5 loops=1)
+run 1 time_ms: 0.0608
+
+-- EXPLAIN ANALYZE run 2
+*************************** 1. row ***************************
+EXPLAIN: -> Index lookup on events using ix_events_session (session_id='41287b317406bd5309cbebf001e52578'), with index condition: (`events`.session_id = '41287b317406bd5309cbebf001e52578')  (cost=5.42 rows=5) (actual time=0.0383..0.0402 rows=5 loops=1)
+run 2 time_ms: 0.0402
+
+-- EXPLAIN ANALYZE run 3
+*************************** 1. row ***************************
+EXPLAIN: -> Index lookup on events using ix_events_session (session_id='41287b317406bd5309cbebf001e52578'), with index condition: (`events`.session_id = '41287b317406bd5309cbebf001e52578')  (cost=5.42 rows=5) (actual time=0.0426..0.0445 rows=5 loops=1)
+run 3 time_ms: 0.0445
+median_ms: 0.0445   (runs: 0.0608 0.0402 0.0445)
+
+================ Q2 events_by_type_store ================
+SELECT event_type, COUNT(*) FROM events WHERE store_id = 1 AND occurred_at >= DATE_SUB('2026-09-13', INTERVAL 7 DAY) GROUP BY event_type
+
+-- EXPLAIN (type / key / rows / Extra: look for filesort and temporary)
++----+-------------+--------+------------+-------+----------------------------------------+----------------------+---------+------+-------+----------+-------------------------------------------+
+| id | select_type | table  | partitions | type  | possible_keys                          | key                  | key_len | ref  | rows  | filtered | Extra                                     |
++----+-------------+--------+------------+-------+----------------------------------------+----------------------+---------+------+-------+----------+-------------------------------------------+
+|  1 | SIMPLE      | events | NULL       | range | ix_events_store_time,ix_events_product | ix_events_store_time | 11      | NULL | 98084 |   100.00 | Using where; Using index; Using temporary |
++----+-------------+--------+------------+-------+----------------------------------------+----------------------+---------+------+-------+----------+-------------------------------------------+
+
+-- EXPLAIN ANALYZE run 1
+*************************** 1. row ***************************
+EXPLAIN: -> Table scan on <temporary>  (actual time=32.6..32.6 rows=7 loops=1)
+    -> Aggregate using temporary table  (actual time=32.6..32.6 rows=7 loops=1)
+        -> Filter: ((`events`.store_id = 1) and (`events`.occurred_at >= <cache>(('2026-09-13' - interval 7 day))))  (cost=19856 rows=98084) (actual time=0.291..13 rows=48240 loops=1)
+            -> Covering index range scan on events using ix_events_store_time over (store_id = 1 AND '2026-09-06 00:00:00.000' <= occurred_at)  (cost=19856 rows=98084) (actual time=0.106..8.89 rows=48240 loops=1)
+run 1 time_ms: 32.6000
+
+-- EXPLAIN ANALYZE run 2
+*************************** 1. row ***************************
+EXPLAIN: -> Table scan on <temporary>  (actual time=31.4..31.4 rows=7 loops=1)
+    -> Aggregate using temporary table  (actual time=31.4..31.4 rows=7 loops=1)
+        -> Filter: ((`events`.store_id = 1) and (`events`.occurred_at >= <cache>(('2026-09-13' - interval 7 day))))  (cost=19856 rows=98084) (actual time=0.102..12.5 rows=48240 loops=1)
+            -> Covering index range scan on events using ix_events_store_time over (store_id = 1 AND '2026-09-06 00:00:00.000' <= occurred_at)  (cost=19856 rows=98084) (actual time=0.1..8.71 rows=48240 loops=1)
+run 2 time_ms: 31.4000
+
+-- EXPLAIN ANALYZE run 3
+*************************** 1. row ***************************
+EXPLAIN: -> Table scan on <temporary>  (actual time=31.6..31.6 rows=7 loops=1)
+    -> Aggregate using temporary table  (actual time=31.6..31.6 rows=7 loops=1)
+        -> Filter: ((`events`.store_id = 1) and (`events`.occurred_at >= <cache>(('2026-09-13' - interval 7 day))))  (cost=19856 rows=98084) (actual time=0.0833..12.4 rows=48240 loops=1)
+            -> Covering index range scan on events using ix_events_store_time over (store_id = 1 AND '2026-09-06 00:00:00.000' <= occurred_at)  (cost=19856 rows=98084) (actual time=0.0814..8.65 rows=48240 loops=1)
+run 3 time_ms: 31.6000
+median_ms: 31.6000   (runs: 32.6000 31.4000 31.6000)
+
+================ Q3 product_view_funnel ================
+SELECT COUNT(DISTINCT session_id) FROM events WHERE product_id = 1 AND event_type = 'product_view'
+
+-- EXPLAIN (type / key / rows / Extra: look for filesort and temporary)
++----+-------------+--------+------------+------+-------------------------------------+-------------------+---------+-------------+--------+----------+--------------------------+
+| id | select_type | table  | partitions | type | possible_keys                       | key               | key_len | ref         | rows   | filtered | Extra                    |
++----+-------------+--------+------------+------+-------------------------------------+-------------------+---------+-------------+--------+----------+--------------------------+
+|  1 | SIMPLE      | events | NULL       | ref  | ix_events_session,ix_events_product | ix_events_product | 10      | const,const | 143990 |   100.00 | Using where; Using index |
++----+-------------+--------+------------+------+-------------------------------------+-------------------+---------+-------------+--------+----------+--------------------------+
+
+-- EXPLAIN ANALYZE run 1
+*************************** 1. row ***************************
+EXPLAIN: -> Aggregate: count(distinct `events`.session_id)  (cost=31201 rows=1) (actual time=116..116 rows=1 loops=1)
+    -> Filter: (`events`.event_type = 'product_view')  (cost=16802 rows=143990) (actual time=0.0824..23.4 rows=68749 loops=1)
+        -> Covering index lookup on events using ix_events_product (product_id=1, event_type='product_view')  (cost=16802 rows=143990) (actual time=0.0806..14.7 rows=68749 loops=1)
+run 1 time_ms: 116.0000
+
+-- EXPLAIN ANALYZE run 2
+*************************** 1. row ***************************
+EXPLAIN: -> Aggregate: count(distinct `events`.session_id)  (cost=31201 rows=1) (actual time=141..141 rows=1 loops=1)
+    -> Filter: (`events`.event_type = 'product_view')  (cost=16802 rows=143990) (actual time=0.0795..21.2 rows=68749 loops=1)
+        -> Covering index lookup on events using ix_events_product (product_id=1, event_type='product_view')  (cost=16802 rows=143990) (actual time=0.0778..11.8 rows=68749 loops=1)
+run 2 time_ms: 141.0000
+
+-- EXPLAIN ANALYZE run 3
+*************************** 1. row ***************************
+EXPLAIN: -> Aggregate: count(distinct `events`.session_id)  (cost=31201 rows=1) (actual time=122..122 rows=1 loops=1)
+    -> Filter: (`events`.event_type = 'product_view')  (cost=16802 rows=143990) (actual time=0.0868..20 rows=68749 loops=1)
+        -> Covering index lookup on events using ix_events_product (product_id=1, event_type='product_view')  (cost=16802 rows=143990) (actual time=0.0852..11.1 rows=68749 loops=1)
+run 3 time_ms: 122.0000
+median_ms: 122.0000   (runs: 116.0000 141.0000 122.0000)
+
+================ Q4 order_by_number ================
+SELECT id, store_id, status, total, created_at FROM orders WHERE order_number = 'S003-00000248'
+
+-- EXPLAIN (type / key / rows / Extra: look for filesort and temporary)
++----+-------------+--------+------------+-------+------------------+------------------+---------+-------+------+----------+-------+
+| id | select_type | table  | partitions | type  | possible_keys    | key              | key_len | ref   | rows | filtered | Extra |
++----+-------------+--------+------------+-------+------------------+------------------+---------+-------+------+----------+-------+
+|  1 | SIMPLE      | orders | NULL       | const | uq_orders_number | uq_orders_number | 98      | const |    1 |   100.00 | NULL  |
++----+-------------+--------+------------+-------+------------------+------------------+---------+-------+------+----------+-------+
+
+-- EXPLAIN ANALYZE run 1
+*************************** 1. row ***************************
+EXPLAIN: -> Rows fetched before execution  (cost=0..0 rows=1) (actual time=55e-6..101e-6 rows=1 loops=1)
+run 1 time_ms: 0.0001
+
+-- EXPLAIN ANALYZE run 2
+*************************** 1. row ***************************
+EXPLAIN: -> Rows fetched before execution  (cost=0..0 rows=1) (actual time=54e-6..99e-6 rows=1 loops=1)
+run 2 time_ms: 0.0001
+
+-- EXPLAIN ANALYZE run 3
+*************************** 1. row ***************************
+EXPLAIN: -> Rows fetched before execution  (cost=0..0 rows=1) (actual time=57e-6..106e-6 rows=1 loops=1)
+run 3 time_ms: 0.0001
+median_ms: 0.0001   (runs: 0.0001 0.0001 0.0001)
+
+================ Q5 abandoned_checkouts ================
+SELECT COUNT(*) FROM events e WHERE e.store_id = 1 AND e.event_type = 'checkout_started' AND e.occurred_at >= DATE_SUB('2026-09-13', INTERVAL 7 DAY) AND NOT EXISTS (SELECT 1 FROM events x WHERE x.session_id = e.session_id AND x.event_type = 'order_placed')
+
+-- EXPLAIN (type / key / rows / Extra: look for filesort and temporary)
++----+-------------+-------+------------+-------+----------------------+----------------------+---------+---------------------+-------+----------+-------------------------+
+| id | select_type | table | partitions | type  | possible_keys        | key                  | key_len | ref                 | rows  | filtered | Extra                   |
++----+-------------+-------+------------+-------+----------------------+----------------------+---------+---------------------+-------+----------+-------------------------+
+|  1 | SIMPLE      | e     | NULL       | range | ix_events_store_time | ix_events_store_time | 12      | NULL                | 98084 |    14.29 | Using index condition   |
+|  1 | SIMPLE      | x     | NULL       | ref   | ix_events_session    | ix_events_session    | 128     | shopdb.e.session_id |     4 |   100.00 | Using where; Not exists |
++----+-------------+-------+------------+-------+----------------------+----------------------+---------+---------------------+-------+----------+-------------------------+
+
+-- EXPLAIN ANALYZE run 1
+*************************** 1. row ***************************
+EXPLAIN: -> Aggregate: count(0)  (cost=253952 rows=1) (actual time=109..109 rows=1 loops=1)
+    -> Nested loop antijoin  (cost=213452 rows=405003) (actual time=1.89..109 rows=404 loops=1)
+        -> Index range scan on e using ix_events_store_time over (store_id = 1 AND '2026-09-06 00:00:00.000' <= occurred_at AND 'checkout_started' <= event_type), with index condition: ((e.event_type = 'checkout_started') and (e.store_id = 1) and (e.occurred_at >= <cache>(('2026-09-13' - interval 7 day))))  (cost=116062 rows=98084) (actual time=1.67..16.3 rows=6657 loops=1)
+        -> Filter: (x.event_type = 'order_placed')  (cost=16.8 rows=4.13) (actual time=0.0138..0.0138 rows=0.939 loops=6657)
+            -> Index lookup on x using ix_events_session (session_id=e.session_id)  (cost=16.8 rows=4.13) (actual time=0.0131..0.0135 rows=4.92 loops=6657)
+run 1 time_ms: 109.0000
+
+-- EXPLAIN ANALYZE run 2
+*************************** 1. row ***************************
+EXPLAIN: -> Aggregate: count(0)  (cost=253952 rows=1) (actual time=109..109 rows=1 loops=1)
+    -> Nested loop antijoin  (cost=213452 rows=405003) (actual time=1.81..109 rows=404 loops=1)
+        -> Index range scan on e using ix_events_store_time over (store_id = 1 AND '2026-09-06 00:00:00.000' <= occurred_at AND 'checkout_started' <= event_type), with index condition: ((e.event_type = 'checkout_started') and (e.store_id = 1) and (e.occurred_at >= <cache>(('2026-09-13' - interval 7 day))))  (cost=116062 rows=98084) (actual time=1.61..16.5 rows=6657 loops=1)
+        -> Filter: (x.event_type = 'order_placed')  (cost=16.8 rows=4.13) (actual time=0.0138..0.0138 rows=0.939 loops=6657)
+            -> Index lookup on x using ix_events_session (session_id=e.session_id)  (cost=16.8 rows=4.13) (actual time=0.013..0.0133 rows=4.92 loops=6657)
+run 2 time_ms: 109.0000
+
+-- EXPLAIN ANALYZE run 3
+*************************** 1. row ***************************
+EXPLAIN: -> Aggregate: count(0)  (cost=253952 rows=1) (actual time=98.8..98.8 rows=1 loops=1)
+    -> Nested loop antijoin  (cost=213452 rows=405003) (actual time=1.67..98.7 rows=404 loops=1)
+        -> Index range scan on e using ix_events_store_time over (store_id = 1 AND '2026-09-06 00:00:00.000' <= occurred_at AND 'checkout_started' <= event_type), with index condition: ((e.event_type = 'checkout_started') and (e.store_id = 1) and (e.occurred_at >= <cache>(('2026-09-13' - interval 7 day))))  (cost=116062 rows=98084) (actual time=1.43..15.2 rows=6657 loops=1)
+        -> Filter: (x.event_type = 'order_placed')  (cost=16.8 rows=4.13) (actual time=0.0125..0.0125 rows=0.939 loops=6657)
+            -> Index lookup on x using ix_events_session (session_id=e.session_id)  (cost=16.8 rows=4.13) (actual time=0.0118..0.0121 rows=4.92 loops=6657)
+run 3 time_ms: 98.8000
+median_ms: 109.0000   (runs: 109.0000 109.0000 98.8000)
+
+================ Q6 recent_orders_store ================
+SELECT id, order_number, status, total, currency, created_at FROM orders WHERE store_id = 1 ORDER BY created_at DESC LIMIT 20
+
+-- EXPLAIN (type / key / rows / Extra: look for filesort and temporary)
++----+-------------+--------+------------+------+--------------------------------------+----------------------+---------+-------+---------+----------+---------------------+
+| id | select_type | table  | partitions | type | possible_keys                        | key                  | key_len | ref   | rows    | filtered | Extra               |
++----+-------------+--------+------------+------+--------------------------------------+----------------------+---------+-------+---------+----------+---------------------+
+|  1 | SIMPLE      | orders | NULL       | ref  | ix_orders_store_time,fk_orders_store | ix_orders_store_time | 4       | const | 1030774 |   100.00 | Backward index scan |
++----+-------------+--------+------------+------+--------------------------------------+----------------------+---------+-------+---------+----------+---------------------+
+
+-- EXPLAIN ANALYZE run 1
+*************************** 1. row ***************************
+EXPLAIN: -> Limit: 20 row(s)  (cost=126741 rows=20) (actual time=0.382..0.386 rows=20 loops=1)
+    -> Index lookup on orders using ix_orders_store_time (store_id=1) (reverse)  (cost=126741 rows=1.03e+6) (actual time=0.381..0.384 rows=20 loops=1)
+run 1 time_ms: 0.3860
+
+-- EXPLAIN ANALYZE run 2
+*************************** 1. row ***************************
+EXPLAIN: -> Limit: 20 row(s)  (cost=126741 rows=20) (actual time=0.374..0.377 rows=20 loops=1)
+    -> Index lookup on orders using ix_orders_store_time (store_id=1) (reverse)  (cost=126741 rows=1.03e+6) (actual time=0.373..0.376 rows=20 loops=1)
+run 2 time_ms: 0.3770
+
+-- EXPLAIN ANALYZE run 3
+*************************** 1. row ***************************
+EXPLAIN: -> Limit: 20 row(s)  (cost=126741 rows=20) (actual time=0.367..0.37 rows=20 loops=1)
+    -> Index lookup on orders using ix_orders_store_time (store_id=1) (reverse)  (cost=126741 rows=1.03e+6) (actual time=0.366..0.369 rows=20 loops=1)
+run 3 time_ms: 0.3700
+median_ms: 0.3770   (runs: 0.3860 0.3770 0.3700)
+
+================ Q7 store_orders_by_status ================
+SELECT id, order_number, total, created_at FROM orders WHERE store_id = 1 AND status = 'paid' AND created_at >= DATE_SUB('2026-09-13', INTERVAL 30 DAY) ORDER BY created_at DESC LIMIT 50
+
+-- EXPLAIN (type / key / rows / Extra: look for filesort and temporary)
++----+-------------+--------+------------+-------+--------------------------------------------------------+----------------------+---------+------+-------+----------+--------------------------------------------+
+| id | select_type | table  | partitions | type  | possible_keys                                          | key                  | key_len | ref  | rows  | filtered | Extra                                      |
++----+-------------+--------+------------+-------+--------------------------------------------------------+----------------------+---------+------+-------+----------+--------------------------------------------+
+|  1 | SIMPLE      | orders | NULL       | range | ix_orders_store_time,ix_orders_created,fk_orders_store | ix_orders_store_time | 10      | NULL | 53964 |    14.29 | Using index condition; Backward index scan |
++----+-------------+--------+------------+-------+--------------------------------------------------------+----------------------+---------+------+-------+----------+--------------------------------------------+
+
+-- EXPLAIN ANALYZE run 1
+*************************** 1. row ***************************
+EXPLAIN: -> Limit: 50 row(s)  (cost=24284 rows=50) (actual time=0.499..0.52 rows=50 loops=1)
+    -> Index range scan on orders using ix_orders_store_time over (store_id = 1 AND '2026-08-14 00:00:00' <= created_at AND 'paid' <= status) (reverse), with index condition: ((orders.`status` = 'paid') and (orders.store_id = 1) and (orders.created_at >= <cache>(('2026-09-13' - interval 30 day))))  (cost=24284 rows=53964) (actual time=0.498..0.517 rows=50 loops=1)
+run 1 time_ms: 0.5200
+
+-- EXPLAIN ANALYZE run 2
+*************************** 1. row ***************************
+EXPLAIN: -> Limit: 50 row(s)  (cost=24284 rows=50) (actual time=0.547..0.554 rows=50 loops=1)
+    -> Index range scan on orders using ix_orders_store_time over (store_id = 1 AND '2026-08-14 00:00:00' <= created_at AND 'paid' <= status) (reverse), with index condition: ((orders.`status` = 'paid') and (orders.store_id = 1) and (orders.created_at >= <cache>(('2026-09-13' - interval 30 day))))  (cost=24284 rows=53964) (actual time=0.546..0.551 rows=50 loops=1)
+run 2 time_ms: 0.5540
+
+-- EXPLAIN ANALYZE run 3
+*************************** 1. row ***************************
+EXPLAIN: -> Limit: 50 row(s)  (cost=24284 rows=50) (actual time=0.55..0.557 rows=50 loops=1)
+    -> Index range scan on orders using ix_orders_store_time over (store_id = 1 AND '2026-08-14 00:00:00' <= created_at AND 'paid' <= status) (reverse), with index condition: ((orders.`status` = 'paid') and (orders.store_id = 1) and (orders.created_at >= <cache>(('2026-09-13' - interval 30 day))))  (cost=24284 rows=53964) (actual time=0.549..0.554 rows=50 loops=1)
+run 3 time_ms: 0.5570
+median_ms: 0.5540   (runs: 0.5200 0.5540 0.5570)
+
+================ Q8 daily_revenue_platform ================
+SELECT DATE(created_at) AS d, COUNT(*) AS orders_, SUM(total) AS revenue FROM orders WHERE created_at >= DATE_SUB('2026-09-13', INTERVAL 30 DAY) AND status IN ('paid','fulfilled','shipped','delivered') GROUP BY d ORDER BY d
+
+-- EXPLAIN (type / key / rows / Extra: look for filesort and temporary)
++----+-------------+--------+------------+-------+----------------------------------------+-------------------+---------+------+--------+----------+-----------------------------------------------------------+
+| id | select_type | table  | partitions | type  | possible_keys                          | key               | key_len | ref  | rows   | filtered | Extra                                                     |
++----+-------------+--------+------------+-------+----------------------------------------+-------------------+---------+------+--------+----------+-----------------------------------------------------------+
+|  1 | SIMPLE      | orders | NULL       | range | ix_orders_store_time,ix_orders_created | ix_orders_created | 6       | NULL | 454504 |    50.00 | Using where; Using index; Using temporary; Using filesort |
++----+-------------+--------+------------+-------+----------------------------------------+-------------------+---------+------+--------+----------+-----------------------------------------------------------+
+
+-- EXPLAIN ANALYZE run 1
+*************************** 1. row ***************************
+EXPLAIN: -> Sort: d  (actual time=120..120 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=120..120 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=120..120 rows=30 loops=1)
+            -> Filter: ((orders.created_at >= <cache>(('2026-09-13' - interval 30 day))) and (orders.`status` in ('paid','fulfilled','shipped','delivered')))  (cost=92010 rows=227252) (actual time=0.043..75.4 rows=196988 loops=1)
+                -> Covering index range scan on orders using ix_orders_created over ('2026-08-14 00:00:00' <= created_at AND 'paid' <= status)  (cost=92010 rows=454504) (actual time=0.0398..33.3 rows=221238 loops=1)
+run 1 time_ms: 120.0000
+
+-- EXPLAIN ANALYZE run 2
+*************************** 1. row ***************************
+EXPLAIN: -> Sort: d  (actual time=119..119 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=119..119 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=119..119 rows=30 loops=1)
+            -> Filter: ((orders.created_at >= <cache>(('2026-09-13' - interval 30 day))) and (orders.`status` in ('paid','fulfilled','shipped','delivered')))  (cost=92010 rows=227252) (actual time=0.0438..74.8 rows=196988 loops=1)
+                -> Covering index range scan on orders using ix_orders_created over ('2026-08-14 00:00:00' <= created_at AND 'paid' <= status)  (cost=92010 rows=454504) (actual time=0.041..33.3 rows=221238 loops=1)
+run 2 time_ms: 119.0000
+
+-- EXPLAIN ANALYZE run 3
+*************************** 1. row ***************************
+EXPLAIN: -> Sort: d  (actual time=117..117 rows=30 loops=1)
+    -> Table scan on <temporary>  (actual time=117..117 rows=30 loops=1)
+        -> Aggregate using temporary table  (actual time=117..117 rows=30 loops=1)
+            -> Filter: ((orders.created_at >= <cache>(('2026-09-13' - interval 30 day))) and (orders.`status` in ('paid','fulfilled','shipped','delivered')))  (cost=92010 rows=227252) (actual time=0.0409..73.8 rows=196988 loops=1)
+                -> Covering index range scan on orders using ix_orders_created over ('2026-08-14 00:00:00' <= created_at AND 'paid' <= status)  (cost=92010 rows=454504) (actual time=0.0384..33.2 rows=221238 loops=1)
+run 3 time_ms: 117.0000
+median_ms: 119.0000   (runs: 120.0000 119.0000 117.0000)
+
+================ Q9 store_dashboard_kpis ================
+SELECT COUNT(*), SUM(total), AVG(total) FROM orders WHERE store_id = 1 AND created_at >= DATE_SUB('2026-09-13', INTERVAL 30 DAY)
+
+-- EXPLAIN (type / key / rows / Extra: look for filesort and temporary)
++----+-------------+--------+------------+-------+--------------------------------------------------------+----------------------+---------+------+-------+----------+--------------------------+
+| id | select_type | table  | partitions | type  | possible_keys                                          | key                  | key_len | ref  | rows  | filtered | Extra                    |
++----+-------------+--------+------------+-------+--------------------------------------------------------+----------------------+---------+------+-------+----------+--------------------------+
+|  1 | SIMPLE      | orders | NULL       | range | ix_orders_store_time,ix_orders_created,fk_orders_store | ix_orders_store_time | 9       | NULL | 53964 |   100.00 | Using where; Using index |
++----+-------------+--------+------------+-------+--------------------------------------------------------+----------------------+---------+------+-------+----------+--------------------------+
+
+-- EXPLAIN ANALYZE run 1
+*************************** 1. row ***************************
+EXPLAIN: -> Aggregate: count(0), sum(orders.total), avg(orders.total)  (cost=16348 rows=1) (actual time=8.11..8.11 rows=1 loops=1)
+    -> Filter: ((orders.store_id = 1) and (orders.created_at >= <cache>(('2026-09-13' - interval 30 day))))  (cost=10952 rows=53964) (actual time=0.0403..5.55 rows=26642 loops=1)
+        -> Covering index range scan on orders using ix_orders_store_time over (store_id = 1 AND '2026-08-14 00:00:00' <= created_at)  (cost=10952 rows=53964) (actual time=0.0386..3.81 rows=26642 loops=1)
+run 1 time_ms: 8.1100
+
+-- EXPLAIN ANALYZE run 2
+*************************** 1. row ***************************
+EXPLAIN: -> Aggregate: count(0), sum(orders.total), avg(orders.total)  (cost=16348 rows=1) (actual time=7.73..7.73 rows=1 loops=1)
+    -> Filter: ((orders.store_id = 1) and (orders.created_at >= <cache>(('2026-09-13' - interval 30 day))))  (cost=10952 rows=53964) (actual time=0.0398..5.42 rows=26642 loops=1)
+        -> Covering index range scan on orders using ix_orders_store_time over (store_id = 1 AND '2026-08-14 00:00:00' <= created_at)  (cost=10952 rows=53964) (actual time=0.0381..3.68 rows=26642 loops=1)
+run 2 time_ms: 7.7300
+
+-- EXPLAIN ANALYZE run 3
+*************************** 1. row ***************************
+EXPLAIN: -> Aggregate: count(0), sum(orders.total), avg(orders.total)  (cost=16348 rows=1) (actual time=8.36..8.36 rows=1 loops=1)
+    -> Filter: ((orders.store_id = 1) and (orders.created_at >= <cache>(('2026-09-13' - interval 30 day))))  (cost=10952 rows=53964) (actual time=0.0567..5.94 rows=26642 loops=1)
+        -> Covering index range scan on orders using ix_orders_store_time over (store_id = 1 AND '2026-08-14 00:00:00' <= created_at)  (cost=10952 rows=53964) (actual time=0.0409..4.05 rows=26642 loops=1)
+run 3 time_ms: 8.3600
+median_ms: 8.1100   (runs: 8.1100 7.7300 8.3600)
+
+================ Q10 top_products_store ================
+SELECT p.id, p.title, SUM(oi.quantity) AS qty FROM orders o JOIN order_items oi ON oi.order_id = o.id JOIN products p ON p.id = oi.product_id WHERE o.store_id = 1 AND o.created_at >= DATE_SUB('2026-09-13', INTERVAL 30 DAY) GROUP BY p.id, p.title ORDER BY qty DESC LIMIT 10
+
+-- EXPLAIN (type / key / rows / Extra: look for filesort and temporary)
++----+-------------+-------+------------+--------+----------------------------------------------------------------+----------------------+---------+----------------------+-------+----------+-----------------------------------------------------------+
+| id | select_type | table | partitions | type   | possible_keys                                                  | key                  | key_len | ref                  | rows  | filtered | Extra                                                     |
++----+-------------+-------+------------+--------+----------------------------------------------------------------+----------------------+---------+----------------------+-------+----------+-----------------------------------------------------------+
+|  1 | SIMPLE      | o     | NULL       | range  | PRIMARY,ix_orders_store_time,ix_orders_created,fk_orders_store | ix_orders_store_time | 9       | NULL                 | 53964 |   100.00 | Using where; Using index; Using temporary; Using filesort |
+|  1 | SIMPLE      | oi    | NULL       | ref    | fk_items_order,fk_items_product                                | fk_items_order       | 8       | shopdb.o.id          |     2 |   100.00 | NULL                                                      |
+|  1 | SIMPLE      | p     | NULL       | eq_ref | PRIMARY                                                        | PRIMARY              | 8       | shopdb.oi.product_id |     1 |   100.00 | NULL                                                      |
++----+-------------+-------+------------+--------+----------------------------------------------------------------+----------------------+---------+----------------------+-------+----------+-----------------------------------------------------------+
+
+-- EXPLAIN ANALYZE run 1
+*************************** 1. row ***************************
+EXPLAIN: -> Limit: 10 row(s)  (actual time=239..239 rows=10 loops=1)
+    -> Sort: qty DESC, limit input to 10 row(s) per chunk  (actual time=239..239 rows=10 loops=1)
+        -> Table scan on <temporary>  (actual time=239..239 rows=1780 loops=1)
+            -> Aggregate using temporary table  (actual time=239..239 rows=1780 loops=1)
+                -> Nested loop inner join  (cost=143263 rows=129788) (actual time=0.105..196 rows=64088 loops=1)
+                    -> Nested loop inner join  (cost=97837 rows=129788) (actual time=0.0941..127 rows=64088 loops=1)
+                        -> Filter: ((o.store_id = 1) and (o.created_at >= <cache>(('2026-09-13' - interval 30 day))))  (cost=10952 rows=53964) (actual time=0.0629..8.44 rows=26642 loops=1)
+                            -> Covering index range scan on o using ix_orders_store_time over (store_id = 1 AND '2026-08-14 00:00:00' <= created_at)  (cost=10952 rows=53964) (actual time=0.0588..5.62 rows=26642 loops=1)
+                        -> Index lookup on oi using fk_items_order (order_id=o.id)  (cost=1.37 rows=2.41) (actual time=0.00374..0.00426 rows=2.41 loops=26642)
+                    -> Single-row index lookup on p using PRIMARY (id=oi.product_id)  (cost=0.25 rows=1) (actual time=956e-6..974e-6 rows=1 loops=64088)
+run 1 time_ms: 239.0000
+
+-- EXPLAIN ANALYZE run 2
+*************************** 1. row ***************************
+EXPLAIN: -> Limit: 10 row(s)  (actual time=234..234 rows=10 loops=1)
+    -> Sort: qty DESC, limit input to 10 row(s) per chunk  (actual time=234..234 rows=10 loops=1)
+        -> Table scan on <temporary>  (actual time=234..234 rows=1780 loops=1)
+            -> Aggregate using temporary table  (actual time=234..234 rows=1780 loops=1)
+                -> Nested loop inner join  (cost=143263 rows=129788) (actual time=0.0734..192 rows=64088 loops=1)
+                    -> Nested loop inner join  (cost=97837 rows=129788) (actual time=0.0658..123 rows=64088 loops=1)
+                        -> Filter: ((o.store_id = 1) and (o.created_at >= <cache>(('2026-09-13' - interval 30 day))))  (cost=10952 rows=53964) (actual time=0.045..8.39 rows=26642 loops=1)
+                            -> Covering index range scan on o using ix_orders_store_time over (store_id = 1 AND '2026-08-14 00:00:00' <= created_at)  (cost=10952 rows=53964) (actual time=0.043..5.65 rows=26642 loops=1)
+                        -> Index lookup on oi using fk_items_order (order_id=o.id)  (cost=1.37 rows=2.41) (actual time=0.00362..0.00413 rows=2.41 loops=26642)
+                    -> Single-row index lookup on p using PRIMARY (id=oi.product_id)  (cost=0.25 rows=1) (actual time=941e-6..958e-6 rows=1 loops=64088)
+run 2 time_ms: 234.0000
+
+-- EXPLAIN ANALYZE run 3
+*************************** 1. row ***************************
+EXPLAIN: -> Limit: 10 row(s)  (actual time=268..268 rows=10 loops=1)
+    -> Sort: qty DESC, limit input to 10 row(s) per chunk  (actual time=268..268 rows=10 loops=1)
+        -> Table scan on <temporary>  (actual time=268..268 rows=1780 loops=1)
+            -> Aggregate using temporary table  (actual time=268..268 rows=1780 loops=1)
+                -> Nested loop inner join  (cost=143263 rows=129788) (actual time=0.071..213 rows=64088 loops=1)
+                    -> Nested loop inner join  (cost=97837 rows=129788) (actual time=0.0633..137 rows=64088 loops=1)
+                        -> Filter: ((o.store_id = 1) and (o.created_at >= <cache>(('2026-09-13' - interval 30 day))))  (cost=10952 rows=53964) (actual time=0.0419..9.75 rows=26642 loops=1)
+                            -> Covering index range scan on o using ix_orders_store_time over (store_id = 1 AND '2026-08-14 00:00:00' <= created_at)  (cost=10952 rows=53964) (actual time=0.0398..6.37 rows=26642 loops=1)
+                        -> Index lookup on oi using fk_items_order (order_id=o.id)  (cost=1.37 rows=2.41) (actual time=0.00403..0.0046 rows=2.41 loops=26642)
+                    -> Single-row index lookup on p using PRIMARY (id=oi.product_id)  (cost=0.25 rows=1) (actual time=0.00104..0.00106 rows=1 loops=64088)
+run 3 time_ms: 268.0000
+median_ms: 239.0000   (runs: 239.0000 234.0000 268.0000)
+
+================ SUMMARY (median of 3 runs; NA = no time, e.g. over the 60s limit) ================
+Q1  events_for_session       median_ms=0.0445       runs_ms=0.0608 0.0402 0.0445
+Q2  events_by_type_store     median_ms=31.6000      runs_ms=32.6000 31.4000 31.6000
+Q3  product_view_funnel      median_ms=122.0000     runs_ms=116.0000 141.0000 122.0000
+Q4  order_by_number          median_ms=0.0001       runs_ms=0.0001 0.0001 0.0001
+Q5  abandoned_checkouts      median_ms=109.0000     runs_ms=109.0000 109.0000 98.8000
+Q6  recent_orders_store      median_ms=0.3770       runs_ms=0.3860 0.3770 0.3700
+Q7  store_orders_by_status   median_ms=0.5540       runs_ms=0.5200 0.5540 0.5570
+Q8  daily_revenue_platform   median_ms=119.0000     runs_ms=120.0000 119.0000 117.0000
+Q9  store_dashboard_kpis     median_ms=8.1100       runs_ms=8.1100 7.7300 8.3600
+Q10 top_products_store       median_ms=239.0000     runs_ms=239.0000 234.0000 268.0000
+
+evidence: docs/evidence/final/t02/after-explain-20261218T224622Z.txt

@@ -1,0 +1,79 @@
+# Table and index sizes: baseline
+date_utc:        2026-12-18 22:33:19
+date_local:      2026-12-19 00:33:19 +0200
+command:         MYSQL_USER=db102 MYSQL_PWD=*** MYSQL_HOST=127.0.0.1 MYSQL_DB=shopdb scripts/perf/run-full.sh baseline -> mysql -t shopdb < scripts/perf/index-sizes.sql
+database:        shopdb on 127.0.0.1:3306
+cpu:             12th Gen Intel(R) Core(TM) i7-12700H, 20 logical CPUs
+ram_given_to_wsl: 11959 MB total, 3557 MB available
+os:              Linux 6.18.58.1-microsoft-standard-WSL2
+mysql_version:   8.4.13
+buffer_pool_mb:  6400
+flush_log_at_trx_commit: 1   isolation: REPEATABLE-READ
+server_uptime_s: 2231
+row_counts (exact COUNT(*)):
+  tenants      180
+  stores       200
+  products     41993
+  customers    1050001
+  orders       4200000
+  order_items  10074286
+  payments     4183440
+  events       30800008
+  (counting took 3 s)
+
++-------------+----------+---------+--------------------+----------+
+| TABLE_NAME  | est_rows | data_mb | secondary_index_mb | total_mb |
++-------------+----------+---------+--------------------+----------+
+| events      | 30669262 |  2978.0 |                0.0 |   2978.0 |
+| order_items |  9783666 |   619.0 |              573.9 |   1192.9 |
+| orders      |  4067740 |   493.0 |              232.4 |    725.4 |
+| payments    |  4058444 |   334.9 |              190.9 |    525.8 |
+| customers   |  1040378 |   119.7 |               78.9 |    198.6 |
+| products    |    42003 |     4.5 |                1.5 |      6.0 |
+| stores      |      200 |     0.0 |                0.0 |      0.1 |
+| tenants     |      180 |     0.0 |                0.0 |      0.0 |
++-------------+----------+---------+--------------------+----------+
++-------------+--------------------------+---------+
+| table_name  | index_name               | size_mb |
++-------------+--------------------------+---------+
+| customers   | PRIMARY                  |   119.7 |
+| customers   | uq_customers_store_email |    78.9 |
+| events      | PRIMARY                  |  2978.0 |
+| order_items | PRIMARY                  |   619.0 |
+| order_items | fk_items_order           |   208.9 |
+| order_items | fk_items_product         |   365.0 |
+| orders      | PRIMARY                  |   493.0 |
+| orders      | fk_orders_customer       |   146.8 |
+| orders      | fk_orders_store          |    85.6 |
+| payments    | PRIMARY                  |   334.9 |
+| payments    | fk_payments_order        |   190.9 |
+| products    | PRIMARY                  |     4.5 |
+| products    | uq_products_store_sku    |     1.5 |
+| stores      | PRIMARY                  |     0.0 |
+| stores      | fk_stores_tenant         |     0.0 |
+| stores      | uq_stores_slug           |     0.0 |
+| tenants     | PRIMARY                  |     0.0 |
++-------------+--------------------------+---------+
++-------------+--------------------------+----------------+------------+---------+
+| TABLE_NAME  | INDEX_NAME               | columns_       | uniqueness | visible |
++-------------+--------------------------+----------------+------------+---------+
+| customers   | PRIMARY                  | id             | UNIQUE     | YES     |
+| customers   | uq_customers_store_email | store_id,email | UNIQUE     | YES     |
+| events      | PRIMARY                  | id             | UNIQUE     | YES     |
+| order_items | fk_items_order           | order_id       |            | YES     |
+| order_items | fk_items_product         | product_id     |            | YES     |
+| order_items | PRIMARY                  | id             | UNIQUE     | YES     |
+| orders      | fk_orders_customer       | customer_id    |            | YES     |
+| orders      | fk_orders_store          | store_id       |            | YES     |
+| orders      | PRIMARY                  | id             | UNIQUE     | YES     |
+| payments    | fk_payments_order        | order_id       |            | YES     |
+| payments    | PRIMARY                  | id             | UNIQUE     | YES     |
+| products    | PRIMARY                  | id             | UNIQUE     | YES     |
+| products    | uq_products_store_sku    | store_id,sku   | UNIQUE     | YES     |
+| stores      | fk_stores_tenant         | tenant_id      |            | YES     |
+| stores      | PRIMARY                  | id             | UNIQUE     | YES     |
+| stores      | uq_stores_slug           | slug           | UNIQUE     | YES     |
+| tenants     | PRIMARY                  | id             | UNIQUE     | YES     |
++-------------+--------------------------+----------------+------------+---------+
+
+evidence: docs/evidence/final/t01/baseline-index-sizes-20261218T222512Z.txt
