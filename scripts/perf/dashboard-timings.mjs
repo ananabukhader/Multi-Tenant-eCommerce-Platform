@@ -169,5 +169,5 @@ try {
 if (OUT) {
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, `${lines.join('\n')}\n`);
-  console.log(`evidence: ${OUT}`);
+  console.log(`evidence: ${path.relative(process.cwd(), path.resolve(OUT)).split(path.sep).join("/")}`);
 }

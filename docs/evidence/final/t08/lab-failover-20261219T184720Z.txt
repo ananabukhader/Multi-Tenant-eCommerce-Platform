@@ -49,4 +49,4 @@ shopdb.orders on the new primary: 1200001   (before: 1200001)
 ## SUMMARY
 failover time: 254 ms; orders before/after: 1200001 / 1200001; lost transactions: see the GTID_SUBTRACT line above
 to run the application against it: DB port 3307 (see the T08 summary). To go back: scripts/replication/failover.sh restore
-evidence: /home/nour/Multi-Tenant-eCommerce-Platform/docs/evidence/final/t08/lab-failover-20261219T184720Z.txt
+evidence: docs/evidence/final/t08/lab-failover-20261219T184720Z.txt

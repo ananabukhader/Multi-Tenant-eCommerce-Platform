@@ -70,4 +70,4 @@ run() {
 }
 
 run 2>&1 | tee "$EV"
-echo "evidence: $EV"
+echo "evidence: ${EV#"$REPO_ROOT"/}"

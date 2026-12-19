@@ -29,5 +29,5 @@ call() { curl -sS -m 20 -w '\nHTTP %{http_code}\n' "$@" 2>&1; }
   call -X POST -H "$H" -H 'Content-Type: application/json' -H "Idempotency-Key: t08-$(date +%s%N)" \
     -d '{"storeId":1,"shipping":{"city":"Nablus","countryCode":"PS","phone":"0599000000"}}' "$BASE/api/orders"
   echo "## after: max order id $(q -e 'SELECT MAX(id) FROM shopdb.orders'), stock of product $PID: $(q -e "SELECT stock_qty FROM shopdb.products WHERE id=$PID")"
-  echo "evidence: $EV"
+  echo "evidence: ${EV#"$REPO_ROOT"/}"
 } 2>&1 | tee "$EV"

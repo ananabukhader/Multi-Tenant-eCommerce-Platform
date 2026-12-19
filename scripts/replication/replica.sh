@@ -126,7 +126,7 @@ cmd_status() {
     echo "equal:   $([ "$(sql -N -B -e 'SELECT @@global.gtid_executed')" = "$(rep -N -B -e 'SELECT @@global.gtid_executed')" ] && echo YES || echo "NO (the replica is still applying)")"
     echo "## performance_schema.replication_applier_status_by_worker"
     rep -t -e "SELECT WORKER_ID, SERVICE_STATE, LAST_APPLIED_TRANSACTION, LAST_ERROR_NUMBER FROM performance_schema.replication_applier_status_by_worker"
-    echo "evidence: $EV"
+    echo "evidence: ${EV#"$REPO_ROOT"/}"
   } 2>&1 | tee "$EV"
 }
 

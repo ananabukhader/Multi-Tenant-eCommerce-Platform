@@ -95,7 +95,7 @@ main() {
       scripts/db.sh --table < sql/analysis.sql
   ) 2>&1 || echo "WARNING: analysis.sql failed"
   echo
-  echo "evidence: $EV"
+  echo "evidence: ${EV#"$REPO_ROOT"/}"
 }
 
 main 2>&1 | tee "$EV"

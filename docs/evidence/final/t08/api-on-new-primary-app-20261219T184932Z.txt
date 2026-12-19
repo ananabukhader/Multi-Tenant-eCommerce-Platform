@@ -22,4 +22,4 @@ HTTP 200
 {"data":{"id":1449371,"orderNumber":"SQ-bcc503e7cad9760f2b4b","store":{"id":1,"name":"Rodriguez Figueroa and Sanchez Market"},"status":"pending","currency":"ILS","subtotal":"91.39","shippingFee":"0.00","discount":"0.00","total":"91.39","itemCount":1,"createdAt":"2026-12-19T18:49:34.000Z","items":[{"productId":1,"title":"Vintage Silk Watering Can","unitPrice":"91.39","quantity":1,"lineTotal":"91.39"}],"shipping":{"city":"Nablus","country":"PS"},"payment":{"provider":"cod","status":"authorized"}},"meta":{"cartCleanup":"cleaned"}}
 HTTP 201
 ## after: max order id 1449371, stock of product 1: 432
-evidence: /home/nour/Multi-Tenant-eCommerce-Platform/docs/evidence/final/t08/api-on-new-primary-app-20261219T184932Z.txt
+evidence: docs/evidence/final/t08/api-on-new-primary-app-20261219T184932Z.txt
