@@ -1,0 +1,40 @@
+# command: cd server && T05_LOCAL_TEST=1 node ../scripts/concurrency/workers.mjs 50 60
+# date: 2026-12-19T12:09:42Z
+# machine: 12th Gen Intel(R) Core(TM) i7-12700H, 20 logical CPUs, 11 GB RAM visible to WSL
+# mysql: 8.4.13, buffer_pool=6.3 GB
+# rows: orders=4200000 order_items=10074286 products=41993 events=30823254
+# ---- output
+{
+  run: '10ffea83b6e085f3',
+  startedAt: '2026-12-19T12:09:43.737Z',
+  mysqlVersion: '8.4.13',
+  workers: 50,
+  seconds: 60
+}
+{
+  elapsedSeconds: 60.07,
+  successfulCheckouts: 10351,
+  successfulCancellations: 5152,
+  successfulOrderOperationsPerSecond: 258.09,
+  p95Ms: { cart: 89.87, checkout: 215.26, cancel: 189.52 },
+  errors: {}
+}
+┌─────────┬───────────┬─────────┬───────────┬──────┐
+│ (index) │ productId │ initial │ remaining │ sold │
+├─────────┼───────────┼─────────┼───────────┼──────┤
+│ 0       │ 41998     │ 10000   │ 7398      │ 2602 │
+│ 1       │ 41999     │ 10000   │ 7403      │ 2597 │
+└─────────┴───────────┴─────────┴───────────┴──────┘
+{
+  orders: 10351,
+  cancelled: 5152,
+  invalidItems: 0,
+  invalidPayments: 0,
+  statusMismatches: 0,
+  duplicateKeys: 0,
+  idempotencyMatchesOrders: true,
+  responsesMatch: true,
+  stockBalanced: true
+}
+PASS: mixed workload and SQL invariants
+{ cleanup: 'complete', run: '10ffea83b6e085f3', orders: 10351 }
