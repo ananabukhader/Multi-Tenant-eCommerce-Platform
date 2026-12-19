@@ -14,7 +14,7 @@ All measurements below were taken on my laptop (MySQL 8.4, WSL2, 7.7 GB RAM, Inn
 | UC-11 Products | `GET/POST /products`, `PUT /products/:id`, `PATCH /products/:id/active` | keyset pagination on `id`; duplicate SKU returns 409 `SKU_TAKEN`; products are deactivated, never deleted (`order_items` reference them) |
 | UC-12 Inventory | `PATCH /products/:id/stock`, `GET /inventory/low-stock` | stock can never be negative |
 | UC-13 Orders | `GET /orders`, `GET /orders/:id`, `PATCH /orders/:id/status` | status changes run in one transaction with `SELECT ... FOR UPDATE` |
-| UC-14 Sales | `GET /sales?period=day\|week\|month&anchor=YYYY-MM-DD` | revenue, order count, average order value, status breakdown, top 5 products, daily series, all computed in SQL and cached in Redis |
+| UC-14 Sales | `GET /sales?period=day\|week\|month\|year&anchor=YYYY-MM-DD` | revenue, order count, average order value, status breakdown, top 5 products, daily series (summed per month for `year`), all computed in SQL and cached in Redis |
 
 The React dashboard (`/merchant`) has four tabs (store, products, orders, sales). It reuses the storefront's colours and fonts.
 
@@ -115,7 +115,7 @@ Limits of this experiment: one run per case; timings vary between runs (the same
 ## 6. Testing
 
 - Manual checks with `curl` for every endpoint, including the negative cases (duplicate SKU, wrong tenant, invalid transition).
-- Postman collection `postman/nour.postman_collection.json`: 21 requests with test scripts. Run with Newman against the local API: **21 requests, 40 assertions, 0 failed**, average response 149 ms, slowest 2.1 s (the cold sales request).
+- Postman collection `postman/nour.postman_collection.json`: 22 requests with test scripts. Run with Newman against the local API: **22 requests, 43 assertions, 0 failed**, average response 72 ms, slowest 1.2 s (the cold `period=year` request).
 - Browser: real login (`merchant1@souqly.test`), all four tabs, product create / edit / stock / deactivate, order status changes and cancellation with a confirmation dialog, store switch between stores 1 and 181.
 
 Most API checks used the development header `X-Dev-User`; the real login was tested through the UI.
@@ -125,8 +125,24 @@ Most API checks used the development header `X-Dev-User`; the real login was tes
 - The new index was tested only on a copy, not on `shopdb`.
 - The merchant module does not use Elasticsearch or Kibana; it emits `product.changed` and `stock.changed` events for the search and catalogue modules.
 - No product images and no product description (the course schema has none).
-- The sales window is defined as the last N days ending on the chosen date, N = 1, 7 or 30.
+- The sales window is defined as the last N days ending on the chosen date, N = 1, 7 or 30. For `year` the window is the 12 months ending on the chosen date (anchor minus one year, plus one day) and the daily series is summed per calendar month, so the chart has at most 13 bars and the first and last month can be partial.
 
 ## 8. Next steps
 
 1. When indexes are allowed, add the migration from 5.4 and repeat the three sales queries with EXPLAIN ANALYZE on `shopdb`.
+
+## Addendum: period=year
+
+The final plan asks for a dashboard over "30 days and 12 months", so `GET /api/merchant/sales?period=year` was added. It returns the 12 months ending on the anchor day, with the series summed per month (`seriesUnit` is `month`; for the other periods it is `day`). The React page has a "Year (12 months)" option. The Postman collection has a "Sales: year" request, and the old "bad period" request now sends `period=decade`.
+
+Measured on the lab data (1.2M orders; GET /api/merchant/sales through the API, 10 runs each, a different anchor per call so every call is a cache miss; script `scripts/perf/dashboard-timings.mjs`, evidence `docs/evidence/final/speed/dashboard-lab.txt`):
+
+| Store | Period | Cache miss p50 / p95 | Cache hit p95 |
+|---|---|---|---|
+| 1 (largest, 144,062 orders) | month | 91 / 102 ms | 2.1 ms |
+| 1 | year | 1,321 / 1,393 ms | 2.1 ms |
+| 200 (small) | year | 4.6 / 6.3 ms | 2.1 ms |
+
+The year view of the largest store is the heaviest call. The top-products query was the cause: the first version joined `products` for every order line (about 180,000 lines for a year of store 1). Grouping by `product_id` alone and joining `products` only for the 5 winners cut that query from 1,886 ms to 1,215 ms (EXPLAIN ANALYZE) with identical results, and the year cache-miss p95 from 1,907 ms to 1,393 ms. No index was added. Forcing `ix_orders_store_time` gave a further 9% and was not used, because the query would fail if the index were missing; dropping the `tenant_id` filter on `orders` gave no gain, so it stays.
+
+Limits: these numbers are from the lab data on one laptop and vary from run to run. They have not been measured on the full data yet; the year view of a very large store is the call most likely to exceed 2 s there. If it does, the plan is to run the 12 months in parallel and cache finished months for longer.

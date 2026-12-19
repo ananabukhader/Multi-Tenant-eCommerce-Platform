@@ -102,7 +102,7 @@ router.patch('/orders/:orderId/status', validate({ params: orderParam, body: z.o
 import * as sales from './sales.service.js';
 
 const salesQuery = z.object({
-  period: z.enum(['day', 'week', 'month']).default('week'),
+  period: z.enum(['day', 'week', 'month', 'year']).default('week'),
   anchor: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).default(() => new Date().toISOString().slice(0, 10)),
 });
 

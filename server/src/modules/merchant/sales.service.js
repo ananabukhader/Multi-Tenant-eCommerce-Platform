@@ -11,11 +11,31 @@ const cents = (v) => Math.round(Number(v) * 100);
 const money = (c) => (c / 100).toFixed(2);
 
 // Window = [anchor - (N-1) days, anchor + 1 day), anchor day included.
+// "year" = the 12 months ending on the anchor day (anchor minus one year, plus one day).
 export function rangeFor(period, anchor) {
   const [y, m, d] = anchor.split('-').map(Number);
   const end = new Date(y, m - 1, d + 1);
-  const start = new Date(y, m - 1, d - (DAYS[period] - 1));
+  const start = period === 'year'
+    ? new Date(y - 1, m - 1, d + 1)
+    : new Date(y, m - 1, d - (DAYS[period] - 1));
   return { from: fmt(start), to: fmt(end) };
+}
+
+// For the year view the daily series is summed per calendar month (at most 13 bars; the first and last month can be partial).
+export function monthlySeries(series) {
+  const byMonth = new Map();
+  for (const r of series) {
+    const month = r.date instanceof Date
+      ? `${r.date.getFullYear()}-${pad(r.date.getMonth() + 1)}`
+      : String(r.date).slice(0, 7);
+    const cur = byMonth.get(month) || { revenueC: 0, orders: 0 };
+    cur.revenueC += cents(r.revenue);
+    cur.orders += Number(r.orders);
+    byMonth.set(month, cur);
+  }
+  return [...byMonth.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([date, v]) => ({ date, revenue: money(v.revenueC), orders: v.orders }));
 }
 
 async function compute(tenantId, storeId, period, anchor) {
@@ -37,6 +57,7 @@ async function compute(tenantId, storeId, period, anchor) {
       orderCount += Number(t.orders);
     }
   }
+  const points = series.map((r) => ({ date: r.date, revenue: String(r.revenue), orders: Number(r.orders) }));
   return {
     currency: st.currency,
     revenue: money(revenueC),
@@ -44,7 +65,8 @@ async function compute(tenantId, storeId, period, anchor) {
     avgOrderValue: orderCount ? money(Math.round(revenueC / orderCount)) : '0.00',
     byStatus,
     topProducts: top.map((r) => ({ id: r.id, title: r.title, quantity: Number(r.quantity), revenue: String(r.revenue) })),
-    series: series.map((r) => ({ date: r.date, revenue: String(r.revenue), orders: Number(r.orders) })),
+    seriesUnit: period === 'year' ? 'month' : 'day',
+    series: period === 'year' ? monthlySeries(points) : points,
   };
 }
 

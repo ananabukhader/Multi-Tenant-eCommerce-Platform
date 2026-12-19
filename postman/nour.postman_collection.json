@@ -914,7 +914,7 @@
           ]
         },
         {
-          "name": "Sales: bad period",
+          "name": "Sales: year",
           "request": {
             "method": "GET",
             "header": [
@@ -924,7 +924,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/merchant/sales?period=year",
+              "raw": "{{baseUrl}}/api/merchant/sales?period=year&anchor=2026-09-12",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -937,6 +937,54 @@
                 {
                   "key": "period",
                   "value": "year"
+                },
+                {
+                  "key": "anchor",
+                  "value": "2026-09-12"
+                }
+              ]
+            },
+            "description": "period=year: the 12 months ending on the anchor day. The daily series is summed per calendar month (13 bars at most)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('monthly series, 13 bars at most', () => { pm.expect(d.seriesUnit).to.eql('month'); pm.expect(d.series.length).to.be.at.most(13); if (d.series.length) pm.expect(d.series[0].date).to.match(/^\\d{4}-\\d{2}$/); });",
+                  "pm.test('has totals and 5 top products at most', () => { pm.expect(d).to.have.property('revenue'); pm.expect(d).to.have.property('orderCount'); pm.expect(d.topProducts.length).to.be.at.most(5); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sales: bad period",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Dev-User",
+                "value": "{{devUser}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/merchant/sales?period=decade",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "merchant",
+                "sales"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "decade"
                 }
               ]
             }

@@ -5,6 +5,7 @@ const PERIODS = [
   { v: 'day', l: 'Day' },
   { v: 'week', l: 'Week (7 days)' },
   { v: 'month', l: 'Month (30 days)' },
+  { v: 'year', l: 'Year (12 months)' },
 ];
 
 // Latest day in the course dataset; the API accepts any YYYY-MM-DD.
@@ -19,7 +20,7 @@ function Kpi({ label, value }) {
   );
 }
 
-function Bars({ series }) {
+function Bars({ series, unit }) {
   if (!series.length) return <p className="m-muted">No revenue in this period.</p>;
   const W = 640;
   const H = 180;
@@ -28,7 +29,7 @@ function Bars({ series }) {
   const slot = (W - pad * 2) / series.length;
   const bw = Math.max(2, slot * 0.7);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="m-chart" role="img" aria-label="Revenue per day">
+    <svg viewBox={`0 0 ${W} ${H}`} className="m-chart" role="img" aria-label={`Revenue per ${unit}`}>
       <line x1={pad} y1={H - pad} x2={W - pad} y2={H - pad} stroke="#ccc" />
       {series.map((p, i) => {
         const h = (Number(p.revenue) / max) * (H - pad * 2);
@@ -65,6 +66,8 @@ export default function SalesPage() {
     return () => { cancelled = true; };
   }, [period, anchor]);
 
+  const unit = data?.seriesUnit || 'day';
+
   return (
     <section>
       <div className="m-toolbar">
@@ -89,8 +92,8 @@ export default function SalesPage() {
             <Kpi label="Average order" value={`${data.avgOrderValue} ${data.currency}`} />
           </div>
 
-          <h3>Revenue per day</h3>
-          <Bars series={data.series} />
+          <h3>Revenue per {unit}</h3>
+          <Bars series={data.series} unit={unit} />
 
           <h3>Top products</h3>
           <table className="m-table">
