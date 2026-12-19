@@ -3,7 +3,7 @@
 //          [--base http://localhost:4000] [--runs 10] [--anchor 2026-09-13] [--spread 60]
 //          [--big 1] [--big-user merchant:2:1:1] [--small 200] [--small-user merchant:21:20:200]
 //   Times GET /api/merchant/sales (totals, status counts, top products, daily series) for the largest store and a
-//   small store, for period = day, week and month. For each one:
+//   small store, for period = day, week, month and year. For each one:
 //     MISS = RUNS calls with a different anchor date each (a new Redis cache key, so the database does the work)
 //     HIT  = RUNS repeated calls of one anchor (served from the Redis cache)
 //   after one uncounted warm-up call. The X-Cache response header is checked and counted. Prints p50 / p95 / max in ms.
@@ -33,7 +33,7 @@ const STORES = [
   { id: Number(opt('big', 1)), user: opt('big-user', 'merchant:2:1:1'), label: 'largest store' },
   { id: Number(opt('small', 200)), user: opt('small-user', 'merchant:21:20:200'), label: 'small store' },
 ];
-const PERIODS = ['day', 'week', 'month'];
+const PERIODS = ['day', 'week', 'month', 'year'];
 const OUT = opt('out', '');
 const LIMIT_MS = 2000;
 
