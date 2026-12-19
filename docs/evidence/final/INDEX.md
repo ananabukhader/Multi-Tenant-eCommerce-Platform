@@ -7,19 +7,22 @@ version, the buffer pool and the row counts. `Lab` = the course lab dataset (`sh
 
 | Objective | Script / command | Evidence | Video |
 |---|---|---|---|
+| Dataset load | `scripts/load.sh` of the course kit (scale 0.70, seed 42) | [`load/load-report.txt`](load/load-report.txt): 50,350,095 rows loaded in 330 s on MySQL 8.4.13 (Demo) | 0:00-1:00 |
 | Intro | | | 0:00-1:00 |
 | Shopper flow and speed | `cd server && SHOPPER_LOCAL_TEST=1 node ../scripts/speed/checkout.mjs` | `speed/README.md`, `speed/checkout-local.txt` (Lab); `speed/checkout.txt` *to add* (Demo) | 1:00-2:30 |
 | Merchant dashboard | Postman `nour.postman_collection.json` | `docs/NOUR_MERCHANT_REPORT.md` | 2:30-4:00 |
 | Tenant isolation | Postman `yaman.postman_collection.json` (merchant of store 1 gets 404 on another store's order) | `sharding/README.md` (isolation check) | 4:00-4:30 |
-| Speed (search, catalog) | Postman `anan.postman_collection.json` | `speed/README.md` | 4:30-5:00 |
-| T01 baseline | `scripts/perf/run-full.sh baseline` | `t01/baseline-workload-*.txt`, `t01/baseline-explain-*.txt`, `t01/baseline-write-cost-*.txt`, `t01/baseline-index-sizes-*.txt` *to add* (Demo) | 5:00-6:00 |
-| T02 indexes | `mysql < db/migrations/004_indexes.sql`, then `scripts/perf/run-full.sh after` | `t02/after-*.txt` *to add* (Demo) | 6:00-7:00 |
+| Speed (search, catalog) | Postman `anan.postman_collection.json` | `speed/README.md`, [`speed/storefront.txt`](speed/storefront.txt) (all p95 below 10 ms, Demo) | 4:30-5:00 |
+| T01 baseline | `scripts/perf/run-full.sh baseline` | [`t01/baseline-workload-20261218T222512Z.txt`](t01/baseline-workload-20261218T222512Z.txt) (9 statements/s, 11 timeouts), [`t01/baseline-explain-20261218T222512Z.txt`](t01/baseline-explain-20261218T222512Z.txt) (Q5 36,039 ms), [`t01/baseline-write-cost-20261218T222512Z.txt`](t01/baseline-write-cost-20261218T222512Z.txt), [`t01/baseline-index-sizes-20261218T222512Z.txt`](t01/baseline-index-sizes-20261218T222512Z.txt) (Demo, 50,350,095 rows) | 5:00-6:00 |
+| T02 indexes | `mysql < db/migrations/004_indexes.sql`, then `scripts/perf/run-full.sh after` | [`t02/after-workload-20261218T224622Z.txt`](t02/after-workload-20261218T224622Z.txt) (1,450 statements/s, 0 timeouts), [`t02/after-explain-20261218T224622Z.txt`](t02/after-explain-20261218T224622Z.txt) (Q5 109 ms), [`t02/after-write-cost-20261218T224622Z.txt`](t02/after-write-cost-20261218T224622Z.txt), [`t02/after-index-sizes-20261218T224622Z.txt`](t02/after-index-sizes-20261218T224622Z.txt) (Demo) | 6:00-7:00 |
 | T04 transactions | `scripts/concurrency/` | `t05/README.md`, `t05/checkout-lock-reversed-local.txt` | 7:00-8:00 |
 | T05 concurrency | `cd server && T05_LOCAL_TEST=1 node ../scripts/concurrency/workers.mjs 50 60` | `t05/workers-local.txt` (Lab); Demo run *to add* | 8:00-9:00 |
-| T06 partitioning | planned migration (next free number: 007) | `t06/` *to add* | 9:00-9:45 |
+| T06 partitioning | `db/migrations/007_*.sql` (pending) | `t06/` *pending* | 9:00-9:45 |
 | Sharding | `cd server && SHARD1_MYSQL_PASSWORD=... node ../scripts/sharding/move-tenant.mjs 9` | `sharding/README.md`, `sharding/copy-tenant-9-local.txt` | 9:45-10:30 |
 | T07 backup and PITR | `sudo scripts/backup/pitr-drill.sh`, `sudo scripts/backup/schedule-evidence.sh` | `t07/SUMMARY.md`, `t07/pitr-drill-*.txt`, `t07/schedule-*.txt` (Lab); Demo run *to add* | 10:30-12:00 |
-| T08 replication | `scripts/replication/` (planned) | `t08/` *to add* | 12:00-13:00 |
+| T08 replication | `scripts/replication/` (pending) | `t08/` *pending* | 12:00-13:00 |
 | T09 health and alerts | `scripts/ops/collector.mjs`, `scripts/ops/create-alerts.sh`, `sudo scripts/ops/redis-drill.sh` | `t09/SUMMARY.md`, `t09/redis-drill-*.txt` *to add* (Demo) | 13:00-14:30 |
-| Elasticsearch and Kibana | `docker compose up -d`, `npm run reindex`, import `monitoring/kibana-dashboard.ndjson` | `monitoring/README.md`, dashboard on screen | 13:00-14:30 |
+| Elasticsearch and Kibana | `docker compose up -d`, `npm run reindex`, import `monitoring/kibana-dashboard.ndjson` | `monitoring/README.md`, [`es/es-evidence.txt`](es/es-evidence.txt) (600 searches, 0 leaks), [`es/reindex.txt`](es/reindex.txt), dashboard on screen | 13:00-14:30 |
 | Closing | | `docs/RELEASE.md` | 14:30-15:00 |
+
+Migration numbers: 004 indexes, 005 and 006 sharding, 007 partitioning (pending), 008 `order_search_by_city` index (pending).
