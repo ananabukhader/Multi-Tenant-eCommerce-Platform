@@ -1,0 +1,51 @@
+# Replication lag under write load: source :3306 -> replica :3307
+date_utc:        2026-12-19 18:41:05
+date_local:      2026-12-19 20:41:05 +0200
+command:         MYSQL_USER=root MYSQL_PWD=*** MYSQL_HOST=127.0.0.1 MYSQL_DB=shopdb DURATION=20 WRITERS=1 BATCH=200 scripts/replication/lag-test.sh
+database:        shopdb on 127.0.0.1:3306
+cpu:             Intel(R) Core(TM) i7-10850H CPU @ 2.70GHz, 12 logical CPUs
+ram_given_to_wsl: 7743 MB total, 4837 MB available
+os:              Linux 6.6.87.2-microsoft-standard-WSL2
+mysql_version:   8.4.11
+buffer_pool_mb:  1152
+flush_log_at_trx_commit: 2   isolation: REPEATABLE-READ
+server_uptime_s: 549
+row_counts (estimate from information_schema.tables):
+  customers    298620
+  events       8553659
+  order_items  2868930
+  orders       1190900
+  payments     1189110
+  products     12090
+  stores       200
+  tenants      180
+
+load: 1 parallel writers, each transaction inserts 200 rows (200-byte payload), for 20 s
+replica applier: 4 parallel workers
+## lag samples (one per second)
+sec  lag_ms         Seconds_Behind_Source 
+1    57             0                     
+2    48             0                     
+3    52             0                     
+4    44             0                     
+5    48             0                     
+6    56             0                     
+7    50             0                     
+8    47             0                     
+9    52             0                     
+10   46             0                     
+11   47             0                     
+12   45             0                     
+13   48             1                     
+14   48             1                     
+15   54             0                     
+16   52             0                     
+17   47             0                     
+18   55             0                     
+19   48             0                     
+## after the load stopped
+catch-up time (replica reaches the source GTID set): 43 ms
+rows in t08_lag.load  source: 75600   replica: 75600
+gtid_executed equal:  YES
+## SUMMARY
+samples: 19   lag_ms min: 44   median: 48   max: 57

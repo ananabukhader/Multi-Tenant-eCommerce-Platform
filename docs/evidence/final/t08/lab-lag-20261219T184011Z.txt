@@ -1,0 +1,37 @@
+# Replication lag under write load: source :3306 -> replica :3307
+date_utc:        2026-12-19 18:40:11
+date_local:      2026-12-19 20:40:11 +0200
+command:         MYSQL_USER=root MYSQL_PWD=*** MYSQL_HOST=127.0.0.1 MYSQL_DB=shopdb DURATION=20 WRITERS=4 BATCH=5000 scripts/replication/lag-test.sh
+database:        shopdb on 127.0.0.1:3306
+cpu:             Intel(R) Core(TM) i7-10850H CPU @ 2.70GHz, 12 logical CPUs
+ram_given_to_wsl: 7743 MB total, 5064 MB available
+os:              Linux 6.6.87.2-microsoft-standard-WSL2
+mysql_version:   8.4.11
+buffer_pool_mb:  1152
+flush_log_at_trx_commit: 2   isolation: REPEATABLE-READ
+server_uptime_s: 495
+row_counts (estimate from information_schema.tables):
+  customers    298620
+  events       8553659
+  order_items  2868930
+  orders       1190900
+  payments     1189110
+  products     12090
+  stores       200
+  tenants      180
+
+load: 4 parallel writers, each transaction inserts 5000 rows (200-byte payload), for 20 s
+replica applier: 4 parallel workers
+## lag samples (one per second)
+sec  lag_ms         Seconds_Behind_Source 
+1    51             0                     
+2    1384           3                     
+3    4580           5                     
+4    3220           4                     
+5    7343           8                     
+## after the load stopped
+catch-up time (replica reaches the source GTID set): 4021 ms
+rows in t08_lag.load  source: 760000   replica: 760000
+gtid_executed equal:  YES
+## SUMMARY
+samples: 5   lag_ms min: 51   median: 3220   max: 7343

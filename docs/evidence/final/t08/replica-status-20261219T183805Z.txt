@@ -1,0 +1,54 @@
+# Replication status: source :3306 -> replica :3307 (GTID)
+date_utc:        2026-12-19 18:38:05
+date_local:      2026-12-19 20:38:05 +0200
+command:         MYSQL_USER=root MYSQL_PWD=*** MYSQL_HOST=127.0.0.1 MYSQL_DB=shopdb scripts/replication/replica.sh status
+database:        shopdb on 127.0.0.1:3306
+cpu:             Intel(R) Core(TM) i7-10850H CPU @ 2.70GHz, 12 logical CPUs
+ram_given_to_wsl: 7743 MB total, 5992 MB available
+os:              Linux 6.6.87.2-microsoft-standard-WSL2
+mysql_version:   8.4.11
+buffer_pool_mb:  1152
+flush_log_at_trx_commit: 2   isolation: REPEATABLE-READ
+server_uptime_s: 369
+row_counts (estimate from information_schema.tables):
+  customers    298620
+  events       8553659
+  order_items  2868930
+  orders       1190900
+  payments     1189110
+  products     12090
+  stores       200
+  tenants      180
+
+## replica
++-----------+------+-----------+-----------------+-----------+------------------+
+| server_id | port | read_only | super_read_only | gtid_mode | parallel_workers |
++-----------+------+-----------+-----------------+-----------+------------------+
+|         2 | 3307 |         1 |               1 | ON        |                4 |
++-----------+------+-----------+-----------------+-----------+------------------+
+## SHOW REPLICA STATUS (selected fields)
+                  Source_Host: 127.0.0.1
+                  Source_Port: 3306
+           Replica_IO_Running: Yes
+          Replica_SQL_Running: Yes
+        Seconds_Behind_Source: 0
+                Last_IO_Error: 
+               Last_SQL_Error: 
+    Replica_SQL_Running_State: Replica has read all relay log; waiting for more updates
+           Retrieved_Gtid_Set: 
+            Executed_Gtid_Set: 3a1dcfe2-bfc4-11f1-8f4a-00155d8558e4:1-3
+                Auto_Position: 1
+## gtid_executed
+source:  3a1dcfe2-bfc4-11f1-8f4a-00155d8558e4:1-3
+replica: 3a1dcfe2-bfc4-11f1-8f4a-00155d8558e4:1-3
+equal:   YES
+## performance_schema.replication_applier_status_by_worker
++-----------+---------------+--------------------------+-------------------+
+| WORKER_ID | SERVICE_STATE | LAST_APPLIED_TRANSACTION | LAST_ERROR_NUMBER |
++-----------+---------------+--------------------------+-------------------+
+|         1 | ON            |                          |                 0 |
+|         2 | ON            |                          |                 0 |
+|         3 | ON            |                          |                 0 |
+|         4 | ON            |                          |                 0 |
++-----------+---------------+--------------------------+-------------------+
+evidence: /home/nour/Multi-Tenant-eCommerce-Platform/docs/evidence/final/t08/replica-status-20261219T183805Z.txt
