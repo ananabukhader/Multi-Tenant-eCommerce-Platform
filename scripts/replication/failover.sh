@@ -62,7 +62,7 @@ cmd_drill() {
     echo "## SUMMARY"
     echo "failover time: $(( TP1 - TP0 )) ms; orders before/after: $ORDERS_BEFORE / $(rep -N -B -e 'SELECT COUNT(*) FROM shopdb.orders'); lost transactions: see the GTID_SUBTRACT line above"
     echo "to run the application against it: DB port 3307 (see the T08 summary). To go back: scripts/replication/failover.sh restore"
-    echo "evidence: $EV"
+    echo "evidence: ${EV#"$REPO_ROOT"/}"
   } 2>&1 | tee "$EV"
   chown "${SUDO_USER:-root}": "$EV" 2>/dev/null || true
 }

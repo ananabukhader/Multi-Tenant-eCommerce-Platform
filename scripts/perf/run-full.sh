@@ -42,7 +42,7 @@ EVS="$(evidence_file "$AREA" "$MODE" index-sizes)"
     "$(shown_command scripts/perf/run-full.sh "$MODE") -> mysql -t $MYSQL_DB < scripts/perf/index-sizes.sql"
   sql -t "$MYSQL_DB" < "$PERF_DIR/index-sizes.sql"
   echo
-  echo "evidence: $EVS"
+  echo "evidence: ${EVS#"$REPO_ROOT"/}"
 } 2>&1 | tee "$EVS"
 
 echo

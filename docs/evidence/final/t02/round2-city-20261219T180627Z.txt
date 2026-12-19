@@ -113,4 +113,4 @@ query order_search_by_city, store 1
   index ix_orders_store_city_time (store_id, shipping_city, created_at): build 6.4 s, size 48.6 MB
   write cost, 20000 rows into orders: 886 ms -> 1147 ms
 index left applied; undo with: mysql -u <admin> -p < db/migrations/008_orders_city_down.sql
-evidence: /home/nour/Multi-Tenant-eCommerce-Platform/docs/evidence/final/t02/round2-city-20261219T180627Z.txt
+evidence: docs/evidence/final/t02/round2-city-20261219T180627Z.txt

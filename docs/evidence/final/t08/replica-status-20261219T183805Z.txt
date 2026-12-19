@@ -51,4 +51,4 @@ equal:   YES
 |         3 | ON            |                          |                 0 |
 |         4 | ON            |                          |                 0 |
 +-----------+---------------+--------------------------+-------------------+
-evidence: /home/nour/Multi-Tenant-eCommerce-Platform/docs/evidence/final/t08/replica-status-20261219T183805Z.txt
+evidence: docs/evidence/final/t08/replica-status-20261219T183805Z.txt

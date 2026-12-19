@@ -136,7 +136,7 @@ main() {
   else
     echo "index left applied; undo with: mysql -u <admin> -p < db/migrations/008_orders_city_down.sql"
   fi
-  echo "evidence: $EV"
+  echo "evidence: ${EV#"$REPO_ROOT"/}"
 }
 
 main 2>&1 | tee "$EV"

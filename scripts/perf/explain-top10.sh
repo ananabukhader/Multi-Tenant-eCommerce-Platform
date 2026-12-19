@@ -86,7 +86,7 @@ main() {
   echo "================ SUMMARY (median of $RUNS runs; NA = no time, e.g. over the ${LIMIT_S}s limit) ================"
   printf '%s' "$summary"
   echo
-  echo "evidence: $EV"
+  echo "evidence: ${EV#"$REPO_ROOT"/}"
 }
 
 main 2>&1 | tee "$EV"

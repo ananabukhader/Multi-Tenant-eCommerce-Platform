@@ -22,4 +22,4 @@ HTTP 500
 {"error":{"code":"INTERNAL","message":"Something went wrong"}}
 HTTP 500
 ## after: max order id 1200001, stock of product 1: 433
-evidence: /home/nour/Multi-Tenant-eCommerce-Platform/docs/evidence/final/t08/api-on-old-primary-app-20261219T184910Z.txt
+evidence: docs/evidence/final/t08/api-on-old-primary-app-20261219T184910Z.txt

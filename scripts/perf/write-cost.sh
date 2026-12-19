@@ -54,7 +54,7 @@ main() {
   measure orders "INSERT INTO orders ($OR_COLS) SELECT tenant_id, store_id, customer_id, CONCAT('W', id), status, channel, currency, subtotal, shipping_fee, discount, total, item_count, shipping_city, shipping_country, created_at, updated_at FROM orders WHERE id BETWEEN $lo_o AND $((lo_o + ROWS - 1))"
 
   echo "check: leftover test rows (must be 0): $(q1 "SELECT COUNT(*) FROM orders WHERE order_number LIKE 'W%'")"
-  echo "evidence: $EV"
+  echo "evidence: ${EV#"$REPO_ROOT"/}"
 }
 
 main 2>&1 | tee "$EV"
