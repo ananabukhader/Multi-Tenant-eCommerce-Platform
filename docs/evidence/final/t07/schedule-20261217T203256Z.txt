@@ -1,0 +1,140 @@
+# Backup schedule evidence
+date_utc:        2026-12-17 20:32:56
+date_local:      2026-12-17 22:32:56 +0200
+command:         scripts/backup/schedule-evidence.sh
+cpu:             AMD Ryzen 5 3500U with Radeon Vega Mobile Gfx, 8 logical CPUs
+ram_given_to_wsl: 2880 MB total, 1065 MB available
+os:              Linux 6.6.87.2-microsoft-standard-WSL2
+mysql_version:   8.0.46-0ubuntu0.24.04.4
+buffer_pool_mb:  1024.0000
+durability:      gtid_mode=ON binlog_format=ROW sync_binlog=1 flush_log_at_trx_commit=1 binlog_expire_logs_seconds=604800
+row_counts (estimate, information_schema):
+  shopdb.events 8561880
+  shopdb.order_items 2868930
+  shopdb.orders 1197554
+  shopdb.payments 1189110
+  shopdb.customers 298080
+  shopdb.products 11872
+  shopdb.stores 200
+  shopdb.tenants 180
+  souqly_app.accounts 181
+  souqly_app.account_customers 5
+  souqly_app.store_settings 4
+
+== MySQL durability and binary log settings
++--------------------------------+-----------+
+| Variable_name                  | Value     |
++--------------------------------+-----------+
+| binlog_expire_logs_seconds     | 604800    |
+| binlog_format                  | ROW       |
+| enforce_gtid_consistency       | ON        |
+| gtid_mode                      | ON        |
+| innodb_flush_log_at_trx_commit | 1         |
+| log_bin                        | ON        |
+| max_binlog_size                | 104857600 |
+| sync_binlog                    | 1         |
++--------------------------------+-----------+
+== config file (/etc/mysql/conf.d/souqly-durability.cnf)
+# Durability and point-in-time-recovery settings (installed by enable-binlog-gtid.sh into /etc/mysql/conf.d/).
+[mysqld]
+log_bin                        = binlog
+binlog_format                  = ROW
+gtid_mode                      = ON
+enforce_gtid_consistency       = ON
+sync_binlog                    = 1
+innodb_flush_log_at_trx_commit = 1
+# keep binary logs 7 days (the archive job copies them out every 15 minutes)
+binlog_expire_logs_seconds     = 604800
+
+== crontab -l
+0 2 * * * BACKUP_ROOT=/var/backups/souqly bash <repo>/scripts/backup/full-backup.sh >> /var/backups/souqly/logs/cron-full.log 2>&1
+*/15 * * * * BACKUP_ROOT=/var/backups/souqly bash <repo>/scripts/backup/binlog-archive.sh >> /var/backups/souqly/logs/cron-binlog.log 2>&1
+
+== cron service
+active
+
+== backup.log (full backups and binlog archive runs)
+2026-12-17 21:24:21 START full backup of: shopdb souqly_app -> /var/backups/souqly/full/full-20261217-212421.sql.gz
+2026-12-17 21:29:52 OK full backup file=/var/backups/souqly/full/full-20261217-212421.sql.gz bytes=372136694 seconds=331 sha256=efbba3102958d75862f4d1a534f6531ebf2df87f903e3fac81346e1552f0bd2c
+2026-12-17 21:30:03 OK binlog archive copied=8 already_archived=6 active=binlog.000054 total_files=14
+2026-12-17 21:31:09 START full backup of: shopdb souqly_app -> /var/backups/souqly/full/full-20261217-213109.sql.gz
+2026-12-17 21:39:32 OK full backup file=/var/backups/souqly/full/full-20261217-213109.sql.gz bytes=372136692 seconds=502 sha256=b7a6edbdb58079d656ed21e03366795c81e7f00d1833a439fa8efbb40a4431cc
+2026-12-17 21:41:55 START full backup of: shopdb souqly_app -> /var/backups/souqly/full/full-20261217-214155.sql.gz
+2026-12-17 21:45:03 OK binlog archive copied=1 already_archived=14 active=binlog.000055 total_files=15
+2026-12-17 21:48:46 OK full backup file=/var/backups/souqly/full/full-20261217-214155.sql.gz bytes=372136695 seconds=411 sha256=250bda5d55935661735a67cd99cb64be3da480aeecf0ef05ef060b310613ab80
+2026-12-17 21:48:52 OK binlog archive copied=1 already_archived=15 active=binlog.000056 total_files=16
+2026-12-17 22:00:04 OK binlog archive copied=1 already_archived=16 active=binlog.000057 total_files=17
+2026-12-17 22:04:48 START full backup of: shopdb souqly_app -> /var/backups/souqly/full/full-20261217-220448.sql.gz
+2026-12-17 22:07:48 OK full backup file=/var/backups/souqly/full/full-20261217-220448.sql.gz bytes=372136729 seconds=180 sha256=2f4294c0255ad05a9dbb890a931670baddd40091bac67e80ee07c960d3e7868f
+2026-12-17 22:07:50 OK binlog archive copied=1 already_archived=17 active=binlog.000058 total_files=18
+2026-12-17 22:15:05 OK binlog archive copied=1 already_archived=18 active=binlog.000059 total_files=19
+2026-12-17 22:19:00 START full backup of: shopdb souqly_app -> /var/backups/souqly/full/full-20261217-221900.sql.gz
+2026-12-17 22:23:00 OK full backup file=/var/backups/souqly/full/full-20261217-221900.sql.gz bytes=372136725 seconds=240 sha256=f3b9132330e483c1ad92e824906a6a98fbafa9414c741d0dbf28bcddad11a7e8
+2026-12-17 22:23:03 OK binlog archive copied=1 already_archived=19 active=binlog.000060 total_files=20
+2026-12-17 22:30:05 OK binlog archive copied=1 already_archived=20 active=binlog.000061 total_files=21
+
+== cron-binlog.log (output of the 15-minute job)
+2026-12-17 21:30:03 OK binlog archive copied=8 already_archived=6 active=binlog.000054 total_files=14
+2026-12-17 21:45:03 OK binlog archive copied=1 already_archived=14 active=binlog.000055 total_files=15
+2026-12-17 22:00:04 OK binlog archive copied=1 already_archived=16 active=binlog.000057 total_files=17
+2026-12-17 22:15:05 OK binlog archive copied=1 already_archived=18 active=binlog.000059 total_files=19
+2026-12-17 22:30:05 OK binlog archive copied=1 already_archived=20 active=binlog.000061 total_files=21
+
+== full backups on disk (newest first) and checksum verification
+-rw-r--r-- 1 root root   44 2026-12-17 21:29 full-20261217-212421.info
+-rw-r--r-- 1 root root 355M 2026-12-17 21:29 full-20261217-212421.sql.gz
+-rw-r--r-- 1 root root   94 2026-12-17 21:29 full-20261217-212421.sql.gz.sha256
+-rw-r--r-- 1 root root  114 2026-12-17 21:39 full-20261217-213109.info
+-rw-r--r-- 1 root root 355M 2026-12-17 21:38 full-20261217-213109.sql.gz
+-rw-r--r-- 1 root root   94 2026-12-17 21:39 full-20261217-213109.sql.gz.sha256
+-rw-r--r-- 1 root root  114 2026-12-17 21:48 full-20261217-214155.info
+-rw-r--r-- 1 root root 355M 2026-12-17 21:46 full-20261217-214155.sql.gz
+-rw-r--r-- 1 root root   94 2026-12-17 21:48 full-20261217-214155.sql.gz.sha256
+-rw-r--r-- 1 root root  154 2026-12-17 22:07 full-20261217-220448.info
+-rw-r--r-- 1 root root 355M 2026-12-17 22:07 full-20261217-220448.sql.gz
+-rw-r--r-- 1 root root   94 2026-12-17 22:07 full-20261217-220448.sql.gz.sha256
+-rw-r--r-- 1 root root  157 2026-12-17 22:23 full-20261217-221900.info
+-rw-r--r-- 1 root root 355M 2026-12-17 22:22 full-20261217-221900.sql.gz
+-rw-r--r-- 1 root root   94 2026-12-17 22:22 full-20261217-221900.sql.gz.sha256
+full-20261217-221900.sql.gz: OK
+full-20261217-220448.sql.gz: OK
+full-20261217-214155.sql.gz: OK
+
+== archived binary logs
+-rw-r----- 1 root  root  157 2026-12-17 21:24 binlog.000040
+-rw-r----- 1 root  root  157 2026-12-17 21:24 binlog.000041
+-rw-r----- 1 root  root  180 2026-12-17 21:24 binlog.000042
+-rw-r----- 1 root  root  180 2026-12-17 21:24 binlog.000043
+-rw-r----- 1 root  root  180 2026-12-17 21:24 binlog.000044
+-rw-r----- 1 root  root  180 2026-12-17 21:24 binlog.000045
+-rw-r----- 1 mysql mysql 91K 2026-12-17 21:05 binlog.000046
+-rw-r----- 1 mysql mysql 63K 2026-12-17 21:17 binlog.000047
+-rw-r----- 1 mysql mysql 180 2026-12-17 21:20 binlog.000048
+-rw-r----- 1 mysql mysql 180 2026-12-17 21:21 binlog.000049
+-rw-r----- 1 mysql mysql 180 2026-12-17 21:22 binlog.000050
+-rw-r----- 1 mysql mysql 180 2026-12-17 21:22 binlog.000051
+-rw-r----- 1 mysql mysql 201 2026-12-17 21:24 binlog.000052
+-rw-r----- 1 mysql mysql 201 2026-12-17 21:30 binlog.000053
+-rw-r----- 1 mysql mysql 201 2026-12-17 21:45 binlog.000054
+-rw-r----- 1 mysql mysql 33K 2026-12-17 21:48 binlog.000055
+-rw-r----- 1 mysql mysql 33K 2026-12-17 22:00 binlog.000056
+-rw-r----- 1 mysql mysql 33K 2026-12-17 22:07 binlog.000057
+-rw-r----- 1 mysql mysql 650 2026-12-17 22:15 binlog.000058
+-rw-r----- 1 mysql mysql 65K 2026-12-17 22:23 binlog.000059
+-rw-r----- 1 mysql mysql 650 2026-12-17 22:30 binlog.000060
+
+== binary logs on the server (SHOW BINARY LOGS)
+| binlog.000051 |       180 | No        |
+| binlog.000052 |       201 | No        |
+| binlog.000053 |       201 | No        |
+| binlog.000054 |       201 | No        |
+| binlog.000055 |     32860 | No        |
+| binlog.000056 |     33139 | No        |
+| binlog.000057 |     32900 | No        |
+| binlog.000058 |       650 | No        |
+| binlog.000059 |     66125 | No        |
+| binlog.000060 |       650 | No        |
+| binlog.000061 |     33422 | No        |
++---------------+-----------+-----------+
+
+evidence: <repo>/docs/evidence/final/t07/schedule-20261217T203256Z.txt
