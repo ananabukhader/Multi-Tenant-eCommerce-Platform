@@ -1,0 +1,10 @@
+# Durability and point-in-time-recovery settings (installed by enable-binlog-gtid.sh into /etc/mysql/conf.d/).
+[mysqld]
+log_bin                        = binlog
+binlog_format                  = ROW
+gtid_mode                      = ON
+enforce_gtid_consistency       = ON
+sync_binlog                    = 1
+innodb_flush_log_at_trx_commit = 1
+# keep binary logs 7 days (the archive job copies them out every 15 minutes)
+binlog_expire_logs_seconds     = 604800
