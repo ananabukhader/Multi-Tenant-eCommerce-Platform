@@ -49,7 +49,7 @@ Recommended for the full dataset: 8 GB RAM, of which at least 6 GB for WSL (`%Us
 ```
 server/             Express API: src/core (shared), src/modules/<feature>
 client/             React SPA: src/core (shared UI), src/features/<feature>
-db/migrations/      souqly_app tables, indexes of the course schema (004), tenant shards (005, 006, sharding bonus only), 007 partitioning of `events`; 008 `order_search_by_city` index (not merged yet)
+db/migrations/      souqly_app tables, indexes of the course schema (004), tenant shards (005, 006, sharding bonus only), 007 partitioning of `events`; 008 `order_search_by_city` index (apply after 004, before 007)
 docs/               API_CONTRACT.md, schema.sql, RELEASE.md, evidence/final/<objective>/
 scripts/            perf, concurrency, sharding, speed, backup, ops (and replication when added)
 monitoring/         Kibana dashboard export, traffic generator, README
@@ -73,7 +73,7 @@ mysql -u db102 -p souqly_app < db/migrations/001_souqly_app_tables.sql
 mysql -u db102 -p souqly_app < db/migrations/002_checkout_idempotency.sql     # required: checkout fails without 002 and 003
 mysql -u db102 -p souqly_app < db/migrations/003_checkout_cart_cleanup.sql
 mysql -u db102 -p < db/migrations/004_indexes.sql          # only AFTER the T01 baseline measurement, see T01/T02
-# 008 (order_search_by_city index, pending) goes here, before 007
+mysql -u db102 -p < db/migrations/008_orders_city.sql      # order_search_by_city index, after 004 and before 007
 # 007 partitioning of events: see "T06" below (API idle, then ALTER TABLE events FORCE)
 # 005 and 006 are only for the sharding bonus; skip them if you do not run a second MySQL instance
 mysql -u db102 -p souqly_app < db/migrations/005_tenant_shards.sql
@@ -145,11 +145,10 @@ for a quick check, `TARGET=full` for `shopdb_full` (when the kit supports it).
 cd server && T05_LOCAL_TEST=1 node ../scripts/concurrency/workers.mjs 50 60
 ```
 Expected: 50 workers for 60 s of checkouts and cancellations; SQL checks for stock, order items and payments pass; deadlocks
-retried (error 1213). Results: `docs/evidence/final/t05/`. *To be completed by the owner of T04/T05 (script names:
-`scripts/concurrency/`).*
+retried (error 1213). Results: `docs/evidence/final/t05/`. Full dataset ([`workers-demo.txt`](docs/evidence/final/t05/workers-demo.txt)): 50 workers, 60 s, 10,351 orders, 5,152 cancelled, all invariants PASS.
 
 ### T06: partitioning of `events` (migration 007)
-Order: after 004 and after 008 (the `order_search_by_city` index; if 008 is not merged yet, after 004 only). Run it with the API idle: the table is rebuilt and writes are blocked (reads still work).
+Order: after 004 and after 008 (the `order_search_by_city` index). Run it with the API idle: the table is rebuilt and writes are blocked (reads still work).
 ```bash
 mysql -u db102 -p < db/migrations/007_partition_events.sql                           # 33 monthly partitions, 447 s on the demo machine
 mysql -u db102 -p -e "ALTER TABLE shopdb.events FORCE, ALGORITHM=INPLACE, LOCK=NONE"  # rebuilds the indexes compactly, 329 s
@@ -168,7 +167,7 @@ Key numbers (full dataset, `events` = 30.8M rows; details and all queries in [t0
 | Trade-off | abandoned checkouts 91 ms -> 687 ms: a lookup by `session_id` cannot be pruned and probes all 33 partitions | [after](docs/evidence/final/t06/after-explain-20261219T123607Z.txt) |
 
 ### Index `order_search_by_city` (migration 008)
-*Pending.* `db/migrations/008_*.sql` (with its `_down` file); measure the query before and after with `scripts/perf/run-full.sh` and save it under `docs/evidence/final/t02/` or a new folder.
+`db/migrations/008_orders_city.sql` (rollback: `008_orders_city_down.sql`). Lab measurement, before and after (medians): city 'Nablus' 326 ms -> 0.0342 ms, 'Shannonberg' 14.5 ms -> 0.419 ms; the 20,000-row insert goes 886 ms -> 1,147 ms. Evidence: [`round2-city-20261219T180627Z.txt`](docs/evidence/final/t02/round2-city-20261219T180627Z.txt) (Lab data, not the full dataset).
 
 ### Sharding (`scripts/sharding`)
 ```bash
@@ -188,7 +187,7 @@ Expected: the drill ends with `RESULT prices restored exactly: YES` and `6 of 6`
 See `scripts/backup/pitr-drill.md` and `docs/evidence/final/t07/SUMMARY.md` (RPO/RTO).
 
 ### T08: replication
-*To be completed by the owner of T08* (planned folder: `scripts/replication/`: set up a replica with GTID, measure lag, failover).
+Scripts in `scripts/replication/` (`replica.sh`, `lag-test.sh`, `failover.sh`, `app-check.sh`); write-up and numbers in [`T08-summary.md`](docs/evidence/final/t08/T08-summary.md) (lab data): replica lag median 48 ms under a moderate load and 3,220 ms under a heavy one, failover (promotion) 254 ms.
 
 ### T09: operations, dashboard and alerts (`scripts/ops`, `monitoring`)
 ```bash
@@ -228,9 +227,6 @@ Machine: demo laptop (Intel i7-12700H, 11 GB RAM given to WSL), MySQL 8.4.13, bu
 ## Still pending (to be filled in by the owners; each item names the script and the evidence folder)
 | Item | Script / file | Evidence folder |
 |---|---|---|
-| T05 on the full dataset | `cd server && T05_LOCAL_TEST=1 node ../scripts/concurrency/workers.mjs 50 60` | `docs/evidence/final/t05/` |
-| Index `order_search_by_city` | `db/migrations/008_*.sql` (+ `_down`) | `docs/evidence/final/t02/` (or a new folder) |
-| T08 replication | `scripts/replication/` | `docs/evidence/final/t08/` |
 | Sharding at full size | `cd server && SHARD1_MYSQL_PASSWORD='<password>' node ../scripts/sharding/move-tenant.mjs <tenant>` | `docs/evidence/final/sharding/` |
 | Merchant dashboard speed on the full dataset | merchant endpoints (Postman `nour.postman_collection.json`) | `docs/evidence/final/speed/` |
 | T07 and T09 on the demo laptop | `scripts/backup/pitr-drill.sh`, `scripts/ops/redis-drill.sh` | `docs/evidence/final/t07/`, `docs/evidence/final/t09/` |
