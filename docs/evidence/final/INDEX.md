@@ -17,7 +17,7 @@ version, the buffer pool and the row counts. `Lab` = the course lab dataset (`sh
 | T02 indexes | `mysql < db/migrations/004_indexes.sql`, then `scripts/perf/run-full.sh after` | [`t02/after-workload-20261218T224622Z.txt`](t02/after-workload-20261218T224622Z.txt) (1,450 statements/s, 0 timeouts), [`t02/after-explain-20261218T224622Z.txt`](t02/after-explain-20261218T224622Z.txt) (Q5 109 ms), [`t02/after-write-cost-20261218T224622Z.txt`](t02/after-write-cost-20261218T224622Z.txt), [`t02/after-index-sizes-20261218T224622Z.txt`](t02/after-index-sizes-20261218T224622Z.txt) (Demo) | 6:00-7:00 |
 | T04 transactions | `scripts/concurrency/` | `t05/README.md`, `t05/checkout-lock-reversed-local.txt` | 7:00-8:00 |
 | T05 concurrency | `cd server && T05_LOCAL_TEST=1 node ../scripts/concurrency/workers.mjs 50 60` | `t05/workers-local.txt` (Lab); Demo run *to add* | 8:00-9:00 |
-| T06 partitioning | `db/migrations/007_*.sql` (pending) | `t06/` *pending* | 9:00-9:45 |
+| T06 partitioning | `db/migrations/007_partition_events.sql`, `scripts/partitioning/events-benchmark.sh`, `scripts/partitioning/drop-vs-delete.sh` | [`t06/README.md`](t06/README.md): 30-day report 5,308 -> 1,225 ms, `DROP PARTITION` 1.03 s vs `DELETE` 28.4 s, abandoned checkouts 91 -> 687 ms; files [`before`](t06/before-explain-20261219T122023Z.txt), [`after`](t06/after-rebuild-explain-20261219T125312Z.txt), [`drop-vs-delete`](t06/drop-vs-delete-20261219T124154Z.txt) (Demo) | 9:00-9:45 |
 | Sharding | `cd server && SHARD1_MYSQL_PASSWORD=... node ../scripts/sharding/move-tenant.mjs 9` | `sharding/README.md`, `sharding/copy-tenant-9-local.txt` | 9:45-10:30 |
 | T07 backup and PITR | `sudo scripts/backup/pitr-drill.sh`, `sudo scripts/backup/schedule-evidence.sh` | `t07/SUMMARY.md`, `t07/pitr-drill-*.txt`, `t07/schedule-*.txt` (Lab); Demo run *to add* | 10:30-12:00 |
 | T08 replication | `scripts/replication/` (pending) | `t08/` *pending* | 12:00-13:00 |
@@ -25,4 +25,4 @@ version, the buffer pool and the row counts. `Lab` = the course lab dataset (`sh
 | Elasticsearch and Kibana | `docker compose up -d`, `npm run reindex`, import `monitoring/kibana-dashboard.ndjson` | `monitoring/README.md`, [`es/es-evidence.txt`](es/es-evidence.txt) (600 searches, 0 leaks), [`es/reindex.txt`](es/reindex.txt), dashboard on screen | 13:00-14:30 |
 | Closing | | `docs/RELEASE.md` | 14:30-15:00 |
 
-Migration numbers: 004 indexes, 005 and 006 sharding, 007 partitioning (pending), 008 `order_search_by_city` index (pending).
+Migration numbers: 004 indexes, 005 and 006 sharding, 007 partitioning of `events` (merged), 008 `order_search_by_city` index (pending).
