@@ -1,0 +1,51 @@
+# Write cost: 20000-row INSERT ... SELECT, rolled back (baseline)
+date_utc:        2026-12-18 22:33:15
+date_local:      2026-12-19 00:33:15 +0200
+command:         MYSQL_USER=db102 MYSQL_PWD=*** MYSQL_HOST=127.0.0.1 MYSQL_DB=shopdb scripts/perf/write-cost.sh t01 baseline (ROWS=20000 RUNS=3)
+database:        shopdb on 127.0.0.1:3306
+cpu:             12th Gen Intel(R) Core(TM) i7-12700H, 20 logical CPUs
+ram_given_to_wsl: 11959 MB total, 3502 MB available
+os:              Linux 6.18.58.1-microsoft-standard-WSL2
+mysql_version:   8.4.13
+buffer_pool_mb:  6400
+flush_log_at_trx_commit: 1   isolation: REPEATABLE-READ
+server_uptime_s: 2227
+row_counts (exact COUNT(*)):
+  tenants      180
+  stores       200
+  products     41993
+  customers    1050001
+  orders       4200000
+  order_items  10074286
+  payments     4183440
+  events       30800008
+  (counting took 3 s)
+
+indexes now on orders/events:
++------------+--------------------+-------------+
+| TABLE_NAME | INDEX_NAME         | columns_    |
++------------+--------------------+-------------+
+| events     | PRIMARY            | id          |
+| orders     | fk_orders_customer | customer_id |
+| orders     | fk_orders_store    | store_id    |
+| orders     | PRIMARY            | id          |
++------------+--------------------+-------------+
+
+source rows: events id 100001..120000, orders id 100001..120000
+
+-- events: warm-up run (not counted)
+   rows insert_ms rollback_ms: 20000 173 82
+-- events: run 1  (rows insert_ms rollback_ms): 20000 152 79
+-- events: run 2  (rows insert_ms rollback_ms): 20000 146 81
+-- events: run 3  (rows insert_ms rollback_ms): 20000 152 82
+median_insert_ms[events]: 152   (runs: 152 146 152)
+
+-- orders: warm-up run (not counted)
+   rows insert_ms rollback_ms: 20000 913 211
+-- orders: run 1  (rows insert_ms rollback_ms): 20000 352 203
+-- orders: run 2  (rows insert_ms rollback_ms): 20000 350 207
+-- orders: run 3  (rows insert_ms rollback_ms): 20000 350 233
+median_insert_ms[orders]: 350   (runs: 352 350 350)
+
+check: leftover test rows (must be 0): 0
+evidence: docs/evidence/final/t01/baseline-write-cost-20261218T222512Z.txt

@@ -1,0 +1,39 @@
+# Full reindex of products into Elasticsearch
+date_utc: 2026-12-18 23:16:15
+command:  npm run reindex
+machine:  12th Gen Intel(R) Core(TM) i7-12700H, 20 logical CPUs, 11959 MB RAM given to WSL
+mysql:    8.4.13   elasticsearch: 8.15.3
+
+> souqly-server@0.1.0 reindex
+> node scripts/reindex-products.js
+{"@timestamp":"2026-12-18T23:16:16.534Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":2000,"lastId":2000}
+{"@timestamp":"2026-12-18T23:16:16.615Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":4000,"lastId":4000}
+{"@timestamp":"2026-12-18T23:16:16.696Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":6000,"lastId":6000}
+{"@timestamp":"2026-12-18T23:16:16.780Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":8000,"lastId":8000}
+{"@timestamp":"2026-12-18T23:16:16.872Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":10000,"lastId":10000}
+{"@timestamp":"2026-12-18T23:16:16.950Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":12000,"lastId":12000}
+{"@timestamp":"2026-12-18T23:16:17.038Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":14000,"lastId":14000}
+{"@timestamp":"2026-12-18T23:16:17.112Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":16000,"lastId":16000}
+{"@timestamp":"2026-12-18T23:16:17.199Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":18000,"lastId":18000}
+{"@timestamp":"2026-12-18T23:16:17.280Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":20000,"lastId":20000}
+{"@timestamp":"2026-12-18T23:16:17.360Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":22000,"lastId":22000}
+{"@timestamp":"2026-12-18T23:16:17.433Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":24000,"lastId":24000}
+{"@timestamp":"2026-12-18T23:16:17.517Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":26000,"lastId":26000}
+{"@timestamp":"2026-12-18T23:16:17.596Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":28000,"lastId":28000}
+{"@timestamp":"2026-12-18T23:16:17.684Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":30000,"lastId":30000}
+{"@timestamp":"2026-12-18T23:16:17.769Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":32000,"lastId":32000}
+{"@timestamp":"2026-12-18T23:16:17.854Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":34000,"lastId":34000}
+{"@timestamp":"2026-12-18T23:16:17.933Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":36000,"lastId":36000}
+{"@timestamp":"2026-12-18T23:16:18.019Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":38000,"lastId":38000}
+{"@timestamp":"2026-12-18T23:16:18.115Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":40000,"lastId":40000}
+{"@timestamp":"2026-12-18T23:16:18.205Z","level":"info","msg":"reindex batch","service":"souqly-api","env":"development","index":"products_v20261218231616287","indexed":41993,"lastId":41993}
+{"@timestamp":"2026-12-18T23:16:18.688Z","level":"info","msg":"reindex done","service":"souqly-api","env":"development","index":"products_v20261218231616287","alias":"products","count":41993,"replayed":{"products":0,"stores":0},"deleted":["products_v20261218225950633"],"ms":2401}
+Indexed 41993 products into products_v20261218231616287 in 2.4s — alias "products" now points to it.
+Replayed changes made during the copy: 0 product(s), 0 store(s).
+Deleted old index(es): products_v20261218225950633
+real	0m3.364s
+user	0m0.571s
+sys	0m0.187s
+
+index                       docs.count store.size
+products_v20261218231616287      41993      8.5mb
