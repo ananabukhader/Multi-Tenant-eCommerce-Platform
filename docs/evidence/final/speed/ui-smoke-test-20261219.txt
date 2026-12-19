@@ -1,0 +1,97 @@
+UI SMOKE TEST ON THE FULL DATASET (storefront + merchant dashboard)
+====================================================================
+Date:     2026-12-19, 15:20-15:45 (UTC+02:00)
+Machine:  demo laptop, Intel i7-12700H, 11 GB RAM given to WSL
+MySQL:    8.4.13, buffer pool 6.25 GB, flush_log_at_trx_commit=1, sync_binlog=1, binary log and GTID on
+Client:   production build (npm run build; npm run preview -- --host), http://localhost:4173, DevTools "Disable cache" on
+API:      npm start in server/, DEV_AUTH=true, SHARDING_ENABLED off
+Data:     tenants 180, stores 200, products 41,993, customers 1,050,001, orders 4,200,000,
+          order_items 10,074,286, payments 4,183,440, events 30,823,254 (migrations 004 and 007 applied)
+Search:   Elasticsearch 8.15.3, alias products, 41,993 documents
+
+Test accounts (created by: cd server && npm run seed:dev-accounts, password Souqly123!)
+  shopper  ryan.mack0@yahoo.com  (store 1, customer 1, 1470 orders)
+  merchant merchant3@souqly.test (tenant 3, store 3)
+
+1. Browser flow (DevTools, Network tab, times as shown by the browser)
+---------------------------------------------------------------------
+Flow                                              Result
+home, categories                                  200, categories 19 ms
+category filter (products?category=...)           200, 11-28 ms
+store page (products?storeId=1&limit=100)         200, 11-25 ms, 22.7 kB
+search "sh" (first request after API start)       200, 448 ms (cold); the same request later: 32 ms
+search "sh", "shi", "shir", "shirt"               200, 27-35 ms, 1.4 kB each
+search with a misspelling "shrit"                 200, 35 ms, returns the T-Shirt products (fuzzy works)
+cart add / increment                              200, 4-38 ms
+checkout, POST /api/orders (3 products, store 3)  201, 65 ms
+order details                                     200, 15-18 ms
+my orders (customer with 1470 orders), 1st call   200, 586 ms (cold); 2nd call 41 ms
+merchant login (bcrypt)                           200, 181-187 ms
+merchant orders?limit=20                          200, 49 ms
+merchant order status change                      200, 19-25 ms (pending -> paid -> delivered; payment cod authorized -> captured)
+merchant products?limit=20                        200, 23-28 ms
+merchant low-stock?threshold=5 (95 products)      200, 9-13 ms
+merchant sales?period=month (1st call)            200, 750 ms (cold, see section 4)
+Home page counter "39,856 products" equals the database: SUM(is_active=1) = 39,856, inactive = 2,137.
+Chrome Issues tab: one kind only ("form field element should have an id or name"); no page errors.
+
+2. Problem found and fixed: stale dev accounts
+---------------------------------------------------------------------
+Symptom: POST /api/orders returned 409 twice for the first customer account. The cart stayed full.
+Cause:   the 5 customer accounts had been seeded against an earlier load of the data. Their
+         account_customers rows still pointed to customer ids whose e-mail is now different
+         (account e-mail != customers.email). At checkout the service upserts the store customer by the
+         account e-mail, gets a new id, and INSERT IGNORE into account_customers is skipped because
+         (account_id, store_id) is the primary key and customer_id is unique; the read-back finds no row and the
+         service raises CUSTOMER_LINK_CONFLICT (409).
+Check:   SELECT id, store_id, email FROM shopdb.customers WHERE id IN (1,36001,51414,66525,78927);
+         -> e-mails differ from souqly_app.accounts.email for ids 182-186.
+Fix:     delete the 5 stale accounts and their links in souqly_app, re-run npm run seed:dev-accounts
+         (it picks the 5 customers with the most orders from the current data and links them by e-mail).
+Result:  SELECT ... JOIN account_customers JOIN customers: 5 rows, email_match = 1 for all;
+         accounts by role: customer 5, merchant 180, admin 1.
+No application code was changed.
+
+3. Search sync from the merchant dashboard (live Elasticsearch sync)
+---------------------------------------------------------------------
+Binary log excerpt (mysqlbinlog -v --base64-output=DECODE-ROWS, table shopdb.products, @7 = price, @8 = stock_qty):
+  15:23:52  product 2851  stock 266 -> 264   (order)
+  15:23:52  product 2852  stock 17  -> 15    (order)
+  15:27:30  product 2851  price 13.59 -> 14.59 (merchant edit)
+  15:30:21  product 2851  price 14.59 -> 13.59 (merchant edit, revert)
+  15:32:10  product 2851  price 13.59 -> 14.59 (merchant edit)
+  15:3x     product 3144  price 40.99 -> 42.99 (merchant edit)
+Storefront search "classic brass dumbbells" after the edits: prices shown 14.59 and 42.99 (updated within seconds).
+After reverting both prices from the merchant dashboard: 13.59 and 40.99.
+
+4. EXPLAIN ANALYZE of the slow requests (store 3, tenant 3)
+---------------------------------------------------------------------
+Index used: ix_orders_store_time (store_id, created_at, status, total) from migration 004.
+
+Order history of the customer (21 rows), warm:
+  Index lookup on o using fk_orders_customer (customer_id=1) (reverse)   actual time=0.889..0.893 rows=21
+  total 0.93 ms
+
+Sales dashboard, 30-day window 2026-08-14 .. 2026-09-13, statuses paid, fulfilled, shipped, delivered (9,884 orders, 23,724 items):
+  Query                       run 1 (ms)   run 2 (ms)
+  statusTotals (Sep window)   12.8         -
+  dailySeries                 20.5         21.0
+  topProducts (join items)    171          108
+  Plans: index range scan on ix_orders_store_time, index lookup on order_items (fk_items_order),
+         primary-key lookup on products. No table scan.
+
+Whole endpoint with curl (header X-Dev-User: merchant:4:3:3), response cached in Redis for 300 s:
+  GET /api/merchant/sales?period=month&anchor=2026-09-12   run 1: 96.9 ms (computed)   run 2: 1.7 ms   run 3: 1.3 ms
+  GET /api/merchant/sales?period=month&anchor=2026-12-19   run 1: 6.7 ms (computed, window almost empty)   run 2: 2.3 ms   run 3: 1.6 ms
+Conclusion: the 750 ms and 586 ms seen in the browser were first reads of data that was not in the buffer pool.
+Warm: about 97 ms (sales, uncached), 1.3-2.3 ms (cached), 41 ms or less (order history).
+
+5. Clean-up (every row written by the test was removed)
+---------------------------------------------------------------------
+Rows written by one checkout: orders 1 (id 4525315), order_items 2, payments 1, customers 1 (store 3),
+account_customers 1, checkout_idempotency 1, stock of 2 products reduced. events: 0 rows written.
+Removed in one transaction, each statement guarded by id and values; stock set back to 266 and 17.
+Verification after COMMIT:
+  max_order = 4200000, orders = 4200000, customers = 1050001, links for the shopper account = 1, checkout_idempotency rows = 0
+  products 2851 / 2852 / 3144: stock 266 / 17 / 788, price 13.59 / 118.56 / 40.99
+Then: cd server && npm run reindex -> 41,993 documents in 3.4 s; curl localhost:9200/products/_count -> {"count":41993}
