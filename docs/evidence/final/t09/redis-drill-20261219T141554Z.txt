@@ -1,0 +1,19 @@
+# Redis alert drill
+date_utc:        2026-12-19 14:15:54
+command:         scripts/ops/redis-drill.sh
+cpu:             12th Gen Intel(R) Core(TM) i7-12700H, 20 logical CPUs
+ram_given_to_wsl: 11959 MB
+elasticsearch:   8.15.3
+rule:            souqly-redis-down (checked every minute, window 2 minutes)
+
+[+0s]   14:15:54 stopping Redis: sudo systemctl stop redis-server
+[+0s]   14:15:54 Redis stopped; API health now: unreachable
+[+144s]   14:18:18 ALERT FIRING (souqly-alerts has a 'firing' document for souqly-redis-down)
+{"took":1,"timed_out":false,"_shards":{"total":1,"successful":1,"skipped":0,"failed":0},"hits":{"total":{"value":1,"relation":"eq"},"max_score":null,"hits":[{"_index":"souqly-alerts","_id":"7EupjqIB6sN7ijSQTFX9","_score":null,"_source":{"@timestamp":"2026-12-19T14:16:29.692Z","rule_id":"souqly-redis-down","rule_name":"Souqly Redis down","status":"firing","group":"threshold met","value":"0","message":"alert 'Souqly Redis down' is active for group 'all documents':\n\n- Value: 0\n- Conditions Met: min(redis_up) is less than 1 over 2m\n- Timestamp: 2026-12-19T14:16:26.827Z"},"sort":[1797689789692]
+[+144s]   14:18:18 starting Redis: sudo systemctl start redis-server
+[+149s]   14:18:23 Redis started; API health now: {"data":{"mysql":"up","redis":"up","elasticsearch":"up"}}
+[+283s]   14:20:37 ALERT RECOVERED
+
+Redis stopped -> alert firing:       144 s
+Redis started -> alert recovered:    139 s
+evidence: docs/evidence/final/t09/redis-drill-20261219T141554Z.txt

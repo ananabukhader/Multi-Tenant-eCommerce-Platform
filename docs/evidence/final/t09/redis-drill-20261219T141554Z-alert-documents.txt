@@ -1,0 +1,57 @@
+# Alert documents of the Redis drill (supplement to redis-drill-20261219T141554Z.txt)
+date_utc: 2026-12-19 14:21:56
+command:  curl -s 'localhost:9200/souqly-alerts/_search?size=10&sort=@timestamp:asc'
+Redis stop command 14:15:54 UTC, start command 14:18:18 UTC (see the drill output).
+
+{
+    "took": 1,
+    "timed_out": false,
+    "_shards": {
+        "total": 1,
+        "successful": 1,
+        "skipped": 0,
+        "failed": 0
+    },
+    "hits": {
+        "total": {
+            "value": 2,
+            "relation": "eq"
+        },
+        "max_score": null,
+        "hits": [
+            {
+                "_index": "souqly-alerts",
+                "_id": "7EupjqIB6sN7ijSQTFX9",
+                "_score": null,
+                "_source": {
+                    "@timestamp": "2026-12-19T14:16:29.692Z",
+                    "rule_id": "souqly-redis-down",
+                    "rule_name": "Souqly Redis down",
+                    "status": "firing",
+                    "group": "threshold met",
+                    "value": "0",
+                    "message": "alert 'Souqly Redis down' is active for group 'all documents':\n\n- Value: 0\n- Conditions Met: min(redis_up) is less than 1 over 2m\n- Timestamp: 2026-12-19T14:16:26.827Z"
+                },
+                "sort": [
+                    1797689789692
+                ]
+            },
+            {
+                "_index": "souqly-alerts",
+                "_id": "YkutjqIB6sN7ijSQDlba",
+                "_score": null,
+                "_source": {
+                    "@timestamp": "2026-12-19T14:20:35.930Z",
+                    "rule_id": "souqly-redis-down",
+                    "rule_name": "Souqly Redis down",
+                    "status": "recovered",
+                    "group": "recovered",
+                    "message": "Souqly Redis down recovered"
+                },
+                "sort": [
+                    1797690035930
+                ]
+            }
+        ]
+    }
+}
