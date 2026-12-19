@@ -1,0 +1,50 @@
+# Elasticsearch evidence
+date_utc:        2026-12-18 23:15:04
+command:         node scripts/es-evidence.js --out ../docs/evidence/final/es/es-evidence.txt
+cpu:             12th Gen Intel(R) Core(TM) i7-12700H, 20 logical CPUs
+ram_given_to_wsl: 11960 MB total
+elasticsearch:   8.15.3   mysql: 8.4.13   node v22.24.0
+alias:           products -> products_v20261218225950633
+
+## 1. Mapping and analyzers
+dynamic: strict   shards: 1   replicas: 0
+  active        boolean
+  category      keyword  sub-fields: text(text, english)
+  currency      keyword
+  id            long
+  inStock       boolean
+  price         scaled_float
+  sku           keyword
+  storeActive   boolean
+  storeId       integer
+  tenantId      integer
+  title         text [analyzer: english]  sub-fields: raw(keyword)
+  titleSuggest  search_as_you_type
+english analyzer: "Running Leather Boots" -> run, leather, boot
+
+## 2. Documents against MySQL, per store
+  [PASS] all products: 41993 in MySQL, 41993 in Elasticsearch, 200 stores  (stores with a different count: 0)
+  [PASS] visible products: 39856 in MySQL, 39856 in Elasticsearch  (stores with a different count: 0)
+
+## 3. Fuzzy search and "did you mean"
+  q="leather boots"  hits=6230  10.3 ms  top: Signature Leather Boots | Compact Leather Boots | Classic Leather Boots
+  q="lether bots"  hits=3115  10.1 ms  top: Signature Leather Boots | Compact Leather Boots | Classic Leather Boots  did-you-mean words: leather boots
+  q="shrit"  hits=425  5.1 ms  top: Premium Oak T-Shirt | Classic Cotton T-Shirt | Everyday Bamboo T-Shirt  did-you-mean words: shirt
+  q="moisturiz"  hits=599  9.1 ms  top: Modern Canvas Moisturizer | Premium Bamboo Moisturizer | Eco Brass Moisturizer  did-you-mean words: moisturizer
+  [PASS] typo "shrit" still finds products  ("shirt": 425 hits, "shrit": 425 hits)
+
+## 4. Tenant isolation: a store filter never returns another store's products
+  [PASS] 200 stores x 3 queries = 600 searches, 3461 hits checked  (leaks: 0)
+  [PASS] the test is meaningful (most searches returned hits)  (492 of 600 searches had hits)
+  [PASS] searching store 200's exact title "Signature Wool Za'atar" inside store 1  (100 hits, all from store 1)
+  [PASS] searching store 200's SKU "SKU-200-00002" inside store 1  (1 hits, all from store 1)
+  [PASS] end to end through http://localhost:4000/api/search (stores 1, 2, 57, 200)  (31 results, leaks: 0)
+
+## 5. Sync from MySQL through the events (no reindex)
+  [PASS] product.changed (upsert): the new title is in the index  (163 ms after the event)
+  [PASS] product.changed (deactivate): the product disappears from search  (109 ms after the event)
+  [PASS] product restored in MySQL and in the index  (113 ms)
+  [PASS] store.status_changed (suspended): the store has no visible products  (76 ms after the event)
+  [PASS] store 200 reactivated: 19 visible products again  (60 ms)
+
+RESULT: PASS
