@@ -18,6 +18,9 @@ services:
     image: docker.elastic.co/kibana/kibana:8.15.3
     environment:
       - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      # alerting rules need a fixed encryption key (32+ characters; development value, change it for a real deployment)
+      - XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY=souqly-dev-encryption-key-0123456789abcdef
+      - NODE_OPTIONS=--max-old-space-size=768
     ports: ["5601:5601"]
     depends_on: [elasticsearch]
 

@@ -60,3 +60,32 @@ The data view `souqly-logs-*` uses `@timestamp` as the time field.
 - Elasticsearch runs without security here (development only).
 - To export again after editing the dashboard:
   `curl -X POST localhost:5601/api/saved_objects/_export -H "kbn-xsrf: true" -H "content-type: application/json" -d '{"objects":[{"type":"dashboard","id":"souqly-platform-health"}],"includeReferencesDeep":true,"excludeExportDetails":true}' > monitoring/kibana-dashboard.ndjson`
+
+## Operations: health collector, dashboard panels and alerts
+The request panels above read the API logs. The operations panels read what `scripts/ops/collector.mjs` ships every 15 s:
+`souqly-health-*` (one document per sample), `souqly-routes-*` (per route), `souqly-stores-*` (per store) and the alerts
+index `souqly-alerts`. The dashboard **Souqly platform health** has all of them; `scripts/ops/build-dashboard.mjs`
+regenerates `kibana-dashboard.ndjson` (import it as in step 4).
+
+```bash
+# 1. Elasticsearch + Kibana (the compose file sets the encryption key the alert rules need)
+docker compose up -d --no-deps elasticsearch kibana
+# 2. collector (reads server/.env for MySQL; the account needs PROCESS and REPLICATION CLIENT for deadlocks and replica lag)
+node scripts/ops/collector.mjs
+# 3. the six alert rules + connectors (safe to run again)
+KIBANA_URL=http://localhost:5601 scripts/ops/create-alerts.sh
+```
+
+| Panel | Source field |
+|---|---|
+| API / MySQL / Redis / Elasticsearch up | `api_up`, `mysql_up`, `redis_up`, `es_up` (from `/api/health`; the collector's own MySQL and Redis checks stand in when the API is down) |
+| Request rate, p95 latency, 5xx | `req_per_min`, `p95_ms`, `err5xx_count` (last minute of API request logs) |
+| p95 and 5xx by route, traffic per store | `souqly-routes-*`, `souqly-stores-*` |
+| MySQL threads, slow queries, row lock waits, deadlocks | `mysql_threads_connected`, `mysql_slow_queries_delta`, `mysql_row_lock_waits_delta`, `mysql_deadlocks_delta` |
+| Buffer pool hit ratio, replica lag | `buffer_pool_hit_ratio`, `replica_lag_s` (only when the server is a replica) |
+| Disk free, age of the last backup | `disk_free_gb`, `backup_age_h` (from the backup log written by `scripts/backup/full-backup.sh`) |
+| Alerts | `souqly-alerts` (written by the rules when they fire and when they recover) |
+
+Alert rules (Kibana, basic license, Index threshold, checked every minute; actions: Server log and the `souqly-alerts` index):
+p95 above 1 s for 5 minutes, more than 10 5xx in 5 minutes, MySQL down, Redis down, any deadlock, last backup older than 26 h,
+replica lag above 30 s. `scripts/ops/redis-drill.sh` stops Redis and times the alert firing and recovering.
