@@ -1,0 +1,116 @@
+# T02 round 2: order_search_by_city, before and after 008_orders_city (round2)
+date_utc:        2026-12-19 18:06:27
+date_local:      2026-12-19 20:06:27 +0200
+command:         MYSQL_USER=root MYSQL_PWD=*** MYSQL_HOST=127.0.0.1 MYSQL_DB=shopdb scripts/perf/city-index.sh round2 (STORE=1 ROWS=20000 RUNS=3)
+database:        shopdb on 127.0.0.1:3306
+cpu:             Intel(R) Core(TM) i7-10850H CPU @ 2.70GHz, 12 logical CPUs
+ram_given_to_wsl: 7743 MB total, 5857 MB available
+os:              Linux 6.6.87.2-microsoft-standard-WSL2
+mysql_version:   8.4.11
+buffer_pool_mb:  1152
+flush_log_at_trx_commit: 2   isolation: REPEATABLE-READ
+server_uptime_s: 190
+row_counts (estimate from information_schema.tables):
+  customers    298620
+  events       8553659
+  order_items  2868930
+  orders       1190900
+  payments     1189110
+  products     12090
+  stores       200
+  tenants      180
+
+store 1: orders 144062, most frequent city 'Shannonberg' (1054 orders), rarest city 'Nablus' (1 orders)
+
+indexes on orders now:
++----------------------+----------------------------------+
+| INDEX_NAME           | columns_                         |
++----------------------+----------------------------------+
+| fk_orders_customer   | customer_id                      |
+| fk_orders_store      | store_id                         |
+| ix_orders_created    | created_at,status,total          |
+| ix_orders_store_time | store_id,created_at,status,total |
+| PRIMARY              | id                               |
+| uq_orders_number     | order_number                     |
++----------------------+----------------------------------+
+
+===== BEFORE (migration 004 only) =====
+-- before: city 'Shannonberg'
+   run 1: 15.2 ms
+   run 2: 14.5 ms
+   run 3: 13.8 ms
+   plan (last run):
+   -> Limit: 50 row(s)  (cost=9679 rows=50) (actual time=0.66..13.8 rows=50 loops=1)
+       -> Filter: (orders.shipping_city = 'Shannonberg')  (cost=9679 rows=29263) (actual time=0.66..13.8 rows=50 loops=1)
+           -> Index lookup on orders using ix_orders_store_time (store_id=1) (reverse)  (cost=9679 rows=292630) (actual time=0.646..13.4 rows=5541 loops=1)
+   rows (real run, performance_schema): examined=5541 sent=50
+median_ms[before / Shannonberg]: 14.5   (runs: 15.2 14.5 13.8)
+
+-- before: city 'Nablus'
+   run 1: 326 ms
+   run 2: 345 ms
+   run 3: 324 ms
+   plan (last run):
+   -> Limit: 50 row(s)  (cost=9679 rows=50) (actual time=0.603..324 rows=1 loops=1)
+       -> Filter: (orders.shipping_city = 'Nablus')  (cost=9679 rows=29263) (actual time=0.603..324 rows=1 loops=1)
+           -> Index lookup on orders using ix_orders_store_time (store_id=1) (reverse)  (cost=9679 rows=292630) (actual time=0.6..314 rows=144062 loops=1)
+   rows (real run, performance_schema): examined=144062 sent=1
+median_ms[before / Nablus]: 326   (runs: 326 345 324)
+
+-- before: source rows orders id 100001..120000
+   warm-up (not counted): 3665 ms
+   run 1: 896 ms
+   run 2: 861 ms
+   run 3: 886 ms
+median_insert_ms[before]: 886   (runs: 896 861 886)
+
+===== APPLY db/migrations/008_orders_city.sql =====
+build_time_s: 6.4
+index_size_mb[ix_orders_store_city_time]: 48.6
+foreign key index check (fk_orders_store must still exist or another index must start with store_id): fk_orders_store=1 ix_orders_store_time=4
+
+===== AFTER =====
+-- after: city 'Shannonberg'
+   run 1: 0.409 ms
+   run 2: 0.419 ms
+   run 3: 0.424 ms
+   plan (last run):
+   -> Limit: 50 row(s)  (cost=369 rows=50) (actual time=0.406..0.424 rows=50 loops=1)
+       -> Index lookup on orders using ix_orders_store_city_time (store_id=1, shipping_city='Shannonberg') (reverse)  (cost=369 rows=1054) (actual time=0.405..0.42 rows=50 loops=1)
+   rows (real run, performance_schema): examined=50 sent=50
+median_ms[after / Shannonberg]: 0.419   (runs: 0.409 0.419 0.424)
+
+-- after: city 'Nablus'
+   run 1: 0.0903 ms
+   run 2: 0.0342 ms
+   run 3: 0.0303 ms
+   plan (last run):
+   -> Limit: 50 row(s)  (cost=0.35 rows=1) (actual time=0.0227..0.0303 rows=1 loops=1)
+       -> Index lookup on orders using ix_orders_store_city_time (store_id=1, shipping_city='Nablus') (reverse)  (cost=0.35 rows=1) (actual time=0.0222..0.0297 rows=1 loops=1)
+   rows (real run, performance_schema): examined=1 sent=1
+median_ms[after / Nablus]: 0.0342   (runs: 0.0903 0.0342 0.0303)
+
+-- after: source rows orders id 100001..120000
+   warm-up (not counted): 1899 ms
+   run 1: 1175 ms
+   run 2: 1147 ms
+   run 3: 743 ms
+median_insert_ms[after]: 1147   (runs: 1175 1147 743)
+
+redundant indexes on orders (sys.schema_redundant_indexes):
++------------+----------------------+---------------------------+
+| table_name | redundant_index_name | dominant_index_name       |
++------------+----------------------+---------------------------+
+| orders     | fk_orders_store      | ix_orders_store_city_time |
+| orders     | fk_orders_store      | ix_orders_store_time      |
++------------+----------------------+---------------------------+
+check: leftover test rows (must be 0): 0
+
+===== SUMMARY =====
+query order_search_by_city, store 1
+  city 'Shannonberg' (1054 orders): 14.5 ms -> 0.419 ms (34.6x faster)
+  city 'Nablus' (1 orders): 326 ms -> 0.0342 ms (9532.2x faster)
+  index ix_orders_store_city_time (store_id, shipping_city, created_at): build 6.4 s, size 48.6 MB
+  write cost, 20000 rows into orders: 886 ms -> 1147 ms
+index left applied; undo with: mysql -u <admin> -p < db/migrations/008_orders_city_down.sql
+evidence: /home/nour/Multi-Tenant-eCommerce-Platform/docs/evidence/final/t02/round2-city-20261219T180627Z.txt
