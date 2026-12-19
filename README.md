@@ -49,7 +49,7 @@ Recommended for the full dataset: 8 GB RAM, of which at least 6 GB for WSL (`%Us
 ```
 server/             Express API: src/core (shared), src/modules/<feature>
 client/             React SPA: src/core (shared UI), src/features/<feature>
-db/migrations/      souqly_app tables, indexes of the course schema (004), tenant shards (005, 006)
+db/migrations/      souqly_app tables, indexes of the course schema (004), tenant shards (005, 006); next: 007 partitioning, 008 `order_search_by_city` index (not merged yet)
 docs/               API_CONTRACT.md, schema.sql, RELEASE.md, evidence/final/<objective>/
 scripts/            perf, concurrency, sharding, speed, backup, ops (and replication when added)
 monitoring/         Kibana dashboard export, traffic generator, README
@@ -75,6 +75,7 @@ mysql -u db102 -p souqly_app < db/migrations/003_checkout_cart_cleanup.sql
 mysql -u db102 -p < db/migrations/004_indexes.sql          # only AFTER the T01 baseline measurement, see T01/T02
 mysql -u db102 -p souqly_app < db/migrations/005_tenant_shards.sql
 mysql -u db102 -p souqly_app < db/migrations/006_shard_directory.sql
+# 007 (partitioning) and 008 (order_search_by_city index) are added by their owners; apply them in number order
 ```
 Apply only the missing ones. Migration 003 is not repeatable. `004_indexes_down.sql` removes the six indexes of 004.
 Passing `-p` makes MySQL ask for the password; never put it in a file.
@@ -146,8 +147,11 @@ retried (error 1213). Results: `docs/evidence/final/t05/`. *To be completed by t
 `scripts/concurrency/`).*
 
 ### T06: partitioning
-*To be completed by the owner of T06.* Planned: a migration that partitions the big table(s) and an EXPLAIN comparison. Note
-that migration numbers 005 and 006 are already taken by sharding, so the partitioning migration is the next free number (007).
+*Pending.* Planned: `db/migrations/007_*.sql` (partitioning of the big table) with its `_down` file and an EXPLAIN comparison saved in
+`docs/evidence/final/t06/`. Migration numbers 005 and 006 are taken by sharding, 008 is the `order_search_by_city` index.
+
+### Index `order_search_by_city` (migration 008)
+*Pending.* `db/migrations/008_*.sql` (with its `_down` file); measure the query before and after with `scripts/perf/run-full.sh` and save it under `docs/evidence/final/t02/` or a new folder.
 
 ### Sharding (`scripts/sharding`)
 ```bash
@@ -189,6 +193,31 @@ unavailable state and the rest keeps working. Request logs go to `souqly-logs-*`
 cd server && SHOPPER_LOCAL_TEST=1 node ../scripts/speed/checkout.mjs
 ```
 Expected: 30 sequential checkouts, checkout p95 below 1,000 ms. Results: `docs/evidence/final/speed/`.
+
+## Results on the full dataset
+Machine: demo laptop (Intel i7-12700H, 11 GB RAM given to WSL), MySQL 8.4.13, buffer pool 6.25 GB, `flush_log_at_trx_commit=1`, `sync_binlog=1`, binary log and GTID on.
+
+| Result | Number | Evidence |
+|---|---|---|
+| Dataset | 50,350,095 rows (scale 0.70, seed 42): 4.2M orders, 10.1M order items, 30.8M events, 1.05M customers | [load report](docs/evidence/final/load/load-report.txt) |
+| Generate + load | generated in 140 s, loaded in 330 s | [load report](docs/evidence/final/load/load-report.txt) |
+| Workload, before indexes (T01) | 9 statements/s, 11 timeouts | [T01 workload](docs/evidence/final/t01/baseline-workload-20261218T222512Z.txt) |
+| Workload, after indexes (T02) | 1,450 statements/s, 0 timeouts | [T02 workload](docs/evidence/final/t02/after-workload-20261218T224622Z.txt) |
+| Q5 abandoned checkouts (EXPLAIN ANALYZE median) | 36,039 ms -> 109 ms | [T01 explain](docs/evidence/final/t01/baseline-explain-20261218T222512Z.txt), [T02 explain](docs/evidence/final/t02/after-explain-20261218T224622Z.txt) |
+| Write cost of the indexes (20,000-row insert into `events`) | 152 ms -> 1,737 ms | [T01 write cost](docs/evidence/final/t01/baseline-write-cost-20261218T222512Z.txt), [T02 write cost](docs/evidence/final/t02/after-write-cost-20261218T224622Z.txt) |
+| Storefront and search latency | p95 below 10 ms on every endpoint (highest: 9.3 ms, search for a rare word) | [storefront timings](docs/evidence/final/speed/storefront.txt) |
+| Search tenant isolation | 600 searches (200 stores x 3 queries), 0 leaks | [Elasticsearch evidence](docs/evidence/final/es/es-evidence.txt) |
+
+## Still pending (to be filled in by the owners; each item names the script and the evidence folder)
+| Item | Script / file | Evidence folder |
+|---|---|---|
+| T05 on the full dataset | `cd server && T05_LOCAL_TEST=1 node ../scripts/concurrency/workers.mjs 50 60` | `docs/evidence/final/t05/` |
+| T06 partitioning | `db/migrations/007_*.sql` (+ `_down`) | `docs/evidence/final/t06/` |
+| Index `order_search_by_city` | `db/migrations/008_*.sql` (+ `_down`) | `docs/evidence/final/t02/` (or a new folder) |
+| T08 replication | `scripts/replication/` | `docs/evidence/final/t08/` |
+| Sharding at full size | `cd server && SHARD1_MYSQL_PASSWORD='<password>' node ../scripts/sharding/move-tenant.mjs <tenant>` | `docs/evidence/final/sharding/` |
+| Merchant dashboard speed on the full dataset | merchant endpoints (Postman `nour.postman_collection.json`) | `docs/evidence/final/speed/` |
+| T07 and T09 on the demo laptop | `scripts/backup/pitr-drill.sh`, `scripts/ops/redis-drill.sh` | `docs/evidence/final/t07/`, `docs/evidence/final/t09/` |
 
 ## Release
 `docs/RELEASE.md`: migration order, health check after a deploy, rollback.
