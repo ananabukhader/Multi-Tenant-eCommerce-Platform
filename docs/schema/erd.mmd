@@ -1,0 +1,165 @@
+---
+title: Souqly ERD (shopdb = course database, souqly_app = our tables)
+---
+erDiagram
+    tenants ||--o{ stores : "owns"
+    stores ||--o{ customers : "has"
+    stores ||--o{ products : "sells"
+    stores ||--o{ orders : "receives"
+    customers ||--o{ orders : "places"
+    orders ||--o{ order_items : "contains"
+    products ||--o{ order_items : "bought as"
+    orders ||--o{ payments : "paid by"
+
+    stores ||..o{ events : "logical"
+    stores ||..|| store_settings : "logical"
+    tenants ||..o{ accounts : "logical (merchant)"
+    accounts ||..o{ account_customers : "logical"
+    customers ||..o| account_customers : "logical"
+    accounts ||..o{ checkout_idempotency : "logical"
+    orders ||..o| checkout_idempotency : "logical"
+    tenants ||..o| tenant_shards : "logical"
+    stores ||..o| shard_stores : "logical"
+    products ||..o| shard_products : "logical"
+
+    tenants {
+        int id PK "tenant key"
+        varchar name
+        enum plan
+        char country_code
+        datetime created_at
+    }
+    stores {
+        int id PK "store key"
+        int tenant_id FK "tenant key"
+        varchar name
+        varchar slug UK
+        char currency
+        datetime created_at
+    }
+    customers {
+        bigint id PK
+        int tenant_id "tenant key"
+        int store_id FK "store key"
+        varchar email UK "unique per store"
+        varchar first_name
+        varchar last_name
+        varchar phone
+        varchar city
+        char country_code
+        datetime created_at
+    }
+    products {
+        bigint id PK
+        int tenant_id "tenant key"
+        int store_id FK "store key"
+        varchar sku UK "unique per store"
+        varchar title
+        varchar category
+        decimal price
+        int stock_qty
+        tinyint is_active
+        datetime created_at
+    }
+    orders {
+        bigint id PK
+        int tenant_id "tenant key"
+        int store_id FK "store key"
+        bigint customer_id FK
+        varchar order_number UK
+        enum status
+        enum channel
+        char currency
+        decimal subtotal
+        decimal shipping_fee
+        decimal discount
+        decimal total
+        smallint item_count
+        varchar shipping_city
+        char shipping_country
+        datetime created_at
+        datetime updated_at
+    }
+    order_items {
+        bigint id PK
+        int tenant_id "tenant key"
+        bigint order_id FK
+        bigint product_id FK
+        smallint quantity
+        decimal unit_price
+        decimal line_total
+    }
+    payments {
+        bigint id PK
+        int tenant_id "tenant key"
+        bigint order_id FK
+        enum provider
+        enum status
+        decimal amount
+        char currency
+        varchar provider_ref
+        datetime created_at
+    }
+    events {
+        bigint id PK "no FK constraints (clickstream)"
+        int tenant_id "tenant key"
+        int store_id "store key"
+        bigint customer_id
+        char session_id
+        enum event_type
+        bigint product_id
+        bigint order_id
+        enum device
+        char country_code
+        json properties
+        datetime occurred_at
+    }
+    accounts {
+        bigint id PK
+        varchar email UK
+        varchar password_hash
+        enum role
+        varchar first_name
+        varchar last_name
+        varchar phone
+        char country_code
+        int tenant_id "tenant key (merchants)"
+        tinyint is_active
+        datetime created_at
+    }
+    account_customers {
+        bigint account_id PK
+        int store_id PK "store key"
+        bigint customer_id UK
+    }
+    store_settings {
+        int store_id PK "store key"
+        enum status
+        varchar description
+        varchar logo_url
+        varchar contact_email
+        varchar contact_phone
+        datetime updated_at
+    }
+    checkout_idempotency {
+        bigint account_id PK
+        varchar request_key PK
+        char request_hash
+        bigint order_id
+        varchar cart_revision
+        json purchased_items
+        datetime created_at
+    }
+    tenant_shards {
+        int tenant_id PK "tenant key"
+        int shard_id
+    }
+    shard_stores {
+        int store_id PK "store key"
+        varchar slug UK
+        int tenant_id "tenant key"
+    }
+    shard_products {
+        bigint product_id PK
+        int tenant_id "tenant key"
+    }
