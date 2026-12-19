@@ -6,7 +6,10 @@
 # BACKUP_DBS (default "shopdb souqly_app"), KEEP_FULL (7).
 
 MYSQL_USER="${MYSQL_USER:-root}"
-BACKUP_ROOT="${BACKUP_ROOT:-/var/backups/souqly}"
+# Default backup folder: /var/backups/souqly (root, used by cron); a normal user without write access there gets ~/souqly-backups
+if [ -z "${BACKUP_ROOT:-}" ]; then
+  if [ -w /var/backups/souqly ] || [ "$(id -u)" -eq 0 ]; then BACKUP_ROOT=/var/backups/souqly; else BACKUP_ROOT="$HOME/souqly-backups"; fi
+fi
 BACKUP_DBS="${BACKUP_DBS:-shopdb souqly_app}"
 KEEP_FULL="${KEEP_FULL:-7}"
 LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -40,7 +43,15 @@ machine_header() { # title command
   echo "mysql_version:   $(my1 'SELECT VERSION()')"
   echo "buffer_pool_mb:  $(my1 'SELECT @@innodb_buffer_pool_size/1048576')"
   echo "durability:      $(my1 'SELECT CONCAT("gtid_mode=",@@gtid_mode," binlog_format=",@@binlog_format," sync_binlog=",@@sync_binlog," flush_log_at_trx_commit=",@@innodb_flush_log_at_trx_commit," binlog_expire_logs_seconds=",@@binlog_expire_logs_seconds)')"
-  echo "row_counts (estimate, information_schema):"
-  my -N -B -e "SELECT CONCAT('  ', table_schema, '.', table_name, ' ', table_rows) FROM information_schema.tables WHERE table_schema IN ('shopdb','souqly_app') AND table_rows > 0 ORDER BY table_schema, table_rows DESC"
+  echo "row_counts (exact COUNT(*)):"
+  local t
+  for t in $(my -N -B -e "SELECT CONCAT(table_schema, '.', table_name) FROM information_schema.tables WHERE table_schema IN ('shopdb','souqly_app') AND table_type = 'BASE TABLE' ORDER BY table_schema, table_name"); do
+    echo "  $t $(my1 "SELECT COUNT(*) FROM $t")"
+  done
   echo
 }
+
+# ---- paths in output: relative to the repository or ~, never an absolute home path ----
+scrub() { sed -e "s#$REPO_ROOT/##g" -e "s#$REPO_ROOT#<repo>#g" -e "s#$HOME#~#g"; }
+# when run with sudo, give the evidence file back to the owner of the repository
+fix_owner() { if [ "$(id -u)" -eq 0 ]; then chown --reference="$REPO_ROOT" "$@" 2>/dev/null || true; fi; }

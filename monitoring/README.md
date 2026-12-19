@@ -82,7 +82,7 @@ KIBANA_URL=http://localhost:5601 scripts/ops/create-alerts.sh
 | Request rate, p95 latency, 5xx | `req_per_min`, `p95_ms`, `err5xx_count` (last minute of API request logs) |
 | p95 and 5xx by route, traffic per store | `souqly-routes-*`, `souqly-stores-*` |
 | MySQL threads, slow queries, row lock waits, deadlocks | `mysql_threads_connected`, `mysql_slow_queries_delta`, `mysql_row_lock_waits_delta`, `mysql_deadlocks_delta` |
-| Buffer pool hit ratio, replica lag | `buffer_pool_hit_ratio`, `replica_lag_s` (only when the server is a replica) |
+| Buffer pool hit ratio, replica lag (panel added with `WITH_REPLICA=1 node scripts/ops/build-dashboard.mjs` once a replica exists) | `buffer_pool_hit_ratio`, `replica_lag_s` (only when the server is a replica) |
 | Disk free, age of the last backup | `disk_free_gb`, `backup_age_h` (from the backup log written by `scripts/backup/full-backup.sh`) |
 | Alerts | `souqly-alerts` (written by the rules when they fire and when they recover) |
 

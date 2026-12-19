@@ -98,7 +98,9 @@ const layout = [
   ['souqly-ops-backup-age', 8, 5], ['souqly-ops-disk-free', 8, 5],
   ['souqly-ops-req-rate', 16, 10], ['souqly-ops-p95', 16, 10], ['souqly-ops-5xx', 16, 10],
   ['souqly-ops-threads', 16, 10], ['souqly-ops-slow', 16, 10], ['souqly-ops-lockwaits', 16, 10],
-  ['souqly-ops-deadlocks', 16, 10], ['souqly-ops-bphit', 16, 10], ['souqly-ops-replag', 16, 10],
+  ['souqly-ops-deadlocks', 16, 10], ['souqly-ops-bphit', 16, 10],
+  // the replica lag panel shows a red "Missing field" error while no replica has reported a lag: it is added with WITH_REPLICA=1
+  ...(process.env.WITH_REPLICA === '1' ? [['souqly-ops-replag', 16, 10]] : []),
   ['souqly-ops-routes-p95', 24, 12], ['souqly-ops-routes-5xx', 24, 12],
   ['souqly-ops-stores-traffic', 48, 12],
   ['souqly-ops-alerts', 28, 12], ['souqly-ops-alerts-timeline', 20, 12],
@@ -108,7 +110,10 @@ let x = 0, y = 0, rowH = 0;
 const panels = [], references = [];
 layout.forEach(([id, w, h], i) => {
   if (x + w > 48) { x = 0; y += rowH; rowH = 0; }
-  panels.push({ type: 'lens', gridData: { x, y, w, h, i: String(i) }, panelIndex: String(i), embeddableConfig: { enhancements: {} }, panelRefName: `panel_${i}` });
+  // metric tiles already print their label, so the panel title is hidden (otherwise it shows twice)
+  const vt = [...objects, ...kept].find((o) => o.id === id)?.attributes.visualizationType;
+  const embeddableConfig = vt === 'lnsMetric' ? { enhancements: {}, hidePanelTitles: true } : { enhancements: {} };
+  panels.push({ type: 'lens', gridData: { x, y, w, h, i: String(i) }, panelIndex: String(i), embeddableConfig, panelRefName: `panel_${i}` });
   references.push({ id, name: `panel_${i}`, type: 'lens' });
   x += w; rowH = Math.max(rowH, h);
 });

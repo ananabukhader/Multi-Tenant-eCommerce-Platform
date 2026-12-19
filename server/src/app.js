@@ -26,6 +26,25 @@ export async function createApp() {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
+  // Health check: registered before the session middleware (which needs Redis) and with a short timeout per check,
+  // so it answers at once, with "down" for the failing part, even while Redis, MySQL or Elasticsearch is unreachable.
+  app.get('/api/health', async (_req, res) => {
+    const check = async (fn) => {
+      let timer;
+      try {
+        await Promise.race([fn(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), 1500); })]);
+        return 'up';
+      } catch { return 'down'; } finally { clearTimeout(timer); }
+    };
+    const [mysql, redisStatus, elasticsearch] = await Promise.all([
+      check(() => query('SELECT 1')),
+      check(() => (redis.isReady ? redis.ping() : Promise.reject(new Error('not connected')))),
+      check(() => es.ping()),
+    ]);
+    const ok = mysql === 'up' && redisStatus === 'up' && elasticsearch === 'up';
+    res.json({ data: { mysql, redis: redisStatus, elasticsearch, status: ok ? 'ok' : 'degraded' } });
+  });
+
   app.use(session({
     store: new RedisStore({ client: redis, prefix: 'sess:' }),
     name: 'souqly.sid',
@@ -40,14 +59,6 @@ export async function createApp() {
   app.use(requestLog);
 
   // ---- core routes ----
-  app.get('/api/health', async (_req, res) => {
-    const check = async (fn) => { try { await fn(); return 'up'; } catch { return 'down'; } };
-    res.json({ data: {
-      mysql: await check(() => query('SELECT 1')),
-      redis: await check(() => redis.ping()),
-      elasticsearch: await check(() => es.ping()),
-    } });
-  });
   app.get('/api/session', (req, res) => {
     const u = req.user;
     res.json({ data: { user: u ? { id: u.id, name: u.name, role: u.role, tenantId: u.tenantId ?? null, storeId: u.storeId ?? null, storeIds: u.storeIds ?? [], dev: !!u.dev } : null } });

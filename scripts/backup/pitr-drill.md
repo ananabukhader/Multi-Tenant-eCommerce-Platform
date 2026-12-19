@@ -38,7 +38,7 @@ The live database stays online during steps 6-9; only the final copy-back touche
 ```bash
 sudo scripts/backup/enable-binlog-gtid.sh     # once: binary log ROW, GTID on, durable settings, 7-day retention
 sudo scripts/backup/install-cron.sh           # once: daily full backup 02:00, binlog archive every 15 minutes
-sudo scripts/backup/pitr-drill.sh             # the drill (about 20 minutes on the lab dataset)
+MYSQL_USER=<admin> MYSQL_PWD='<password>' MYSQL_HOST=127.0.0.1 scripts/backup/pitr-drill.sh   # the drill (about 20 minutes on the lab dataset)
 ```
 Without `sudo`, pass an admin account instead: `MYSQL_USER=<admin> MYSQL_PWD='<password>' MYSQL_HOST=127.0.0.1 scripts/backup/pitr-drill.sh`
 (the password is read from the environment and never written to a file). The drill deletes its own test orders and the scratch

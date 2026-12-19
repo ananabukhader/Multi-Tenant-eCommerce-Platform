@@ -54,7 +54,7 @@ async function ensureTemplates() {
   const base = { settings: { number_of_shards: 1, number_of_replicas: 0 } };
   const kw = { type: 'keyword' };
   const templates = {
-    'souqly-health': { index_patterns: ['souqly-health-*'], template: { ...base, mappings: { properties: { '@timestamp': { type: 'date' }, kind: kw, host: kw } } } },
+    'souqly-health': { index_patterns: ['souqly-health-*'], template: { ...base, mappings: { properties: { '@timestamp': { type: 'date' }, kind: kw, host: kw, replica_lag_s: { type: 'double' } } } } },
     'souqly-routes': { index_patterns: ['souqly-routes-*'], template: { ...base, mappings: { properties: { '@timestamp': { type: 'date' }, route: kw } } } },
     'souqly-stores': { index_patterns: ['souqly-stores-*'], template: { ...base, mappings: { properties: { '@timestamp': { type: 'date' }, store_id: kw } } } },
     'souqly-alerts': { index_patterns: ['souqly-alerts*'], template: { ...base, mappings: { properties: { '@timestamp': { type: 'date' }, rule_name: kw, status: kw, message: { type: 'text' }, rule_id: kw, group: kw } } } },

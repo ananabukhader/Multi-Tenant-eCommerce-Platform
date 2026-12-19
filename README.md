@@ -181,8 +181,8 @@ to route by tenant. Results: `docs/evidence/final/sharding/`.
 ```bash
 sudo scripts/backup/enable-binlog-gtid.sh      # binary log ROW, GTID on, sync_binlog=1, 7-day retention (restarts MySQL)
 sudo scripts/backup/install-cron.sh            # daily full backup 02:00, binlog archive every 15 minutes
-sudo scripts/backup/pitr-drill.sh              # backup -> mistake (price = 0) -> find it in the binlog -> restore -> prices back
-sudo scripts/backup/schedule-evidence.sh       # crontab, run log, checksums
+MYSQL_USER=db102 MYSQL_PWD='<password>' MYSQL_HOST=127.0.0.1 scripts/backup/pitr-drill.sh   # backup -> mistake (price = 0) -> find it in the binlog -> restore -> prices back
+scripts/backup/schedule-evidence.sh            # crontab, run log, checksums
 ```
 Expected: the drill ends with `RESULT prices restored exactly: YES` and `6 of 6` orders still present, with every step timed.
 See `scripts/backup/pitr-drill.md` and `docs/evidence/final/t07/SUMMARY.md` (RPO/RTO).
@@ -196,7 +196,7 @@ node scripts/ops/collector.mjs &                                   # health samp
 node monitoring/traffic.mjs http://localhost:4000 120              # demo traffic
 curl -X POST "http://localhost:5601/api/saved_objects/_import?overwrite=true" -H "kbn-xsrf: true" --form file=@monitoring/kibana-dashboard.ndjson
 KIBANA_URL=http://localhost:5601 scripts/ops/create-alerts.sh      # six alert rules
-sudo scripts/ops/redis-drill.sh                                    # stop Redis -> alert fires -> start Redis -> recovers
+scripts/ops/redis-drill.sh                                         # stop Redis -> alert fires -> start Redis -> recovers
 ```
 Expected: the dashboard **Souqly platform health** shows the status tiles at 1; during the drill the Redis tile goes to 0 and the
 alerts table shows `firing`, then `recovered`. See `monitoring/README.md` and `docs/evidence/final/t09/SUMMARY.md`.
