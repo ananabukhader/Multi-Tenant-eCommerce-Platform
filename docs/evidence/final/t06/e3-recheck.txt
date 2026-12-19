@@ -1,0 +1,8 @@
+# command: 12 x EXPLAIN ANALYZE of E3 (product_view_funnel) on the final partitioned table: SELECT COUNT(DISTINCT session_id) FROM events WHERE product_id = 1 AND event_type = 'product_view'
+# why: the benchmark run after-rebuild showed host noise on E3 (runs 147, 219, 175 ms); this checks the usual value
+# date: 2026-12-19T12:56:44Z
+# machine: 12th Gen Intel(R) Core(TM) i7-12700H, 20 logical CPUs, 11 GB RAM visible to WSL
+# mysql: 8.4.13, buffer_pool=6.3 GB, rows: events=30823254
+# load average: 0.43 1.21 1.42
+runs_ms: 93.6 110 79.9 68.8 68.4 67.3 64.5 64.7 65.2 68.1 158 67.9
+min_ms=64.5 median_ms=68.25 max_ms=158

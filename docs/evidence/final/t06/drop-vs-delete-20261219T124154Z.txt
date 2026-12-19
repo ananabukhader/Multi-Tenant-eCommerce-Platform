@@ -1,0 +1,61 @@
+T06: DELETE of one month vs DROP PARTITION (scratch copy of 2026-01 .. 2026-03)
+command: MYSQL_PWD=*** scripts/partitioning/drop-vs-delete.sh
+date: 2026-12-19T12:41:54Z
+machine: 12th Gen Intel(R) Core(TM) i7-12700H, 20 logical CPUs, 11 GB RAM visible to WSL
+mysql: 8.4.13, innodb_buffer_pool_size=6.3 GB
+
+== loading the three months into both tables (read from shopdb.events)
+load seconds (both tables): 160.878
+
+== rows per month before
++-------------+---------+---------+
+| tbl         | ym      | n       |
++-------------+---------+---------+
+| events_flat | 2026-01 | 1407366 |
+| events_flat | 2026-02 | 1297185 |
+| events_flat | 2026-03 | 1632530 |
+| events_part | 2026-01 | 1407366 |
+| events_part | 2026-02 | 1297185 |
+| events_part | 2026-03 | 1632530 |
++-------------+---------+---------+
+
+== plan of the DELETE on the table without partitions (no index starts with occurred_at)
++----+-------------+-------------+------------+------+---------------+------+---------+------+---------+----------+-------------+
+| id | select_type | table       | partitions | type | possible_keys | key  | key_len | ref  | rows    | filtered | Extra       |
++----+-------------+-------------+------------+------+---------------+------+---------+------+---------+----------+-------------+
+|  1 | DELETE      | events_flat | NULL       | ALL  | NULL          | NULL | NULL    | NULL | 4209402 |   100.00 | Using where |
++----+-------------+-------------+------------+------+---------------+------+---------+------+---------+----------+-------------+
+
+== A) DELETE one month (2026-01)
++--------------+
+| deleted_rows |
++--------------+
+|      1407366 |
++--------------+
+DELETE seconds: 28.446
+
+== B) DROP PARTITION p202601 (the same month)
+DROP PARTITION seconds: 1.031
+
+== rows per month after (must be identical)
++-------------+---------+---------+
+| tbl         | ym      | n       |
++-------------+---------+---------+
+| events_flat | 2026-02 | 1297185 |
+| events_flat | 2026-03 | 1632530 |
+| events_part | 2026-02 | 1297185 |
+| events_part | 2026-03 | 1632530 |
++-------------+---------+---------+
++-----------+-----------+-----------+
+| flat_rows | part_rows | identical |
++-----------+-----------+-----------+
+|   2929715 |   2929715 |         1 |
++-----------+-----------+-----------+
+
+================ SUMMARY ================
+DELETE            : 28.446 s
+DROP PARTITION    : 1.031 s
+DROP PARTITION is 28x faster on this copy.
+(on the full 30.8M-row table the DELETE also has to scan the whole index, so the gap is larger)
+
+evidence: docs/evidence/final/t06/drop-vs-delete-20261219T124154Z.txt
