@@ -1,0 +1,377 @@
+T06 events benchmark: after-rebuild migration 007 (partitioning of events)
+command: MYSQL_PWD=*** scripts/partitioning/events-benchmark.sh after-rebuild   (RUNS=3, 1 warm-up not counted)
+date: 2026-12-19T12:53:12Z
+machine: 12th Gen Intel(R) Core(TM) i7-12700H, 20 logical CPUs, 11 GB RAM visible to WSL
+mysql: 8.4.13, innodb_buffer_pool_size=6.3 GB
+rows: events=30823254 orders=4200000 order_items=10074286 products=41993
+
+parameters: store_id=1 product_id=1 anchor_date=2026-09-13 session_id=41287b317406bd5309cbebf001e52578
+
+================ table definition ================
+Create Table: CREATE TABLE `events` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `tenant_id` int unsigned NOT NULL,
+  `store_id` int unsigned NOT NULL,
+  `customer_id` bigint unsigned DEFAULT NULL,
+  `session_id` char(32) NOT NULL,
+  `event_type` enum('page_view','product_view','search','add_to_cart','remove_from_cart','checkout_started','order_placed') NOT NULL,
+  `product_id` bigint unsigned DEFAULT NULL,
+  `order_id` bigint unsigned DEFAULT NULL,
+  `device` enum('desktop','mobile','tablet','app') NOT NULL,
+  `country_code` char(2) NOT NULL,
+  `properties` json DEFAULT NULL,
+  `occurred_at` datetime(3) NOT NULL,
+  PRIMARY KEY (`id`,`occurred_at`),
+  KEY `ix_events_session` (`session_id`,`occurred_at`),
+  KEY `ix_events_store_time` (`store_id`,`occurred_at`,`event_type`),
+  KEY `ix_events_product` (`product_id`,`event_type`,`session_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=31138158 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+/*!50100 PARTITION BY RANGE (to_days(`occurred_at`))
+(PARTITION p202408 VALUES LESS THAN (739495) ENGINE = InnoDB,
+ PARTITION p202409 VALUES LESS THAN (739525) ENGINE = InnoDB,
+ PARTITION p202410 VALUES LESS THAN (739556) ENGINE = InnoDB,
+ PARTITION p202411 VALUES LESS THAN (739586) ENGINE = InnoDB,
+ PARTITION p202412 VALUES LESS THAN (739617) ENGINE = InnoDB,
+ PARTITION p202501 VALUES LESS THAN (739648) ENGINE = InnoDB,
+ PARTITION p202502 VALUES LESS THAN (739676) ENGINE = InnoDB,
+ PARTITION p202503 VALUES LESS THAN (739707) ENGINE = InnoDB,
+ PARTITION p202504 VALUES LESS THAN (739737) ENGINE = InnoDB,
+ PARTITION p202505 VALUES LESS THAN (739768) ENGINE = InnoDB,
+ PARTITION p202506 VALUES LESS THAN (739798) ENGINE = InnoDB,
+ PARTITION p202507 VALUES LESS THAN (739829) ENGINE = InnoDB,
+ PARTITION p202508 VALUES LESS THAN (739860) ENGINE = InnoDB,
+ PARTITION p202509 VALUES LESS THAN (739890) ENGINE = InnoDB,
+ PARTITION p202510 VALUES LESS THAN (739921) ENGINE = InnoDB,
+ PARTITION p202511 VALUES LESS THAN (739951) ENGINE = InnoDB,
+ PARTITION p202512 VALUES LESS THAN (739982) ENGINE = InnoDB,
+ PARTITION p202601 VALUES LESS THAN (740013) ENGINE = InnoDB,
+ PARTITION p202602 VALUES LESS THAN (740041) ENGINE = InnoDB,
+ PARTITION p202603 VALUES LESS THAN (740072) ENGINE = InnoDB,
+ PARTITION p202604 VALUES LESS THAN (740102) ENGINE = InnoDB,
+ PARTITION p202605 VALUES LESS THAN (740133) ENGINE = InnoDB,
+ PARTITION p202606 VALUES LESS THAN (740163) ENGINE = InnoDB,
+ PARTITION p202607 VALUES LESS THAN (740194) ENGINE = InnoDB,
+ PARTITION p202608 VALUES LESS THAN (740225) ENGINE = InnoDB,
+ PARTITION p202609 VALUES LESS THAN (740255) ENGINE = InnoDB,
+ PARTITION p202610 VALUES LESS THAN (740286) ENGINE = InnoDB,
+ PARTITION p202611 VALUES LESS THAN (740316) ENGINE = InnoDB,
+ PARTITION p202612 VALUES LESS THAN (740347) ENGINE = InnoDB,
+ PARTITION p202701 VALUES LESS THAN (740378) ENGINE = InnoDB,
+ PARTITION p202702 VALUES LESS THAN (740406) ENGINE = InnoDB,
+ PARTITION p202703 VALUES LESS THAN (740437) ENGINE = InnoDB,
+ PARTITION pmax VALUES LESS THAN MAXVALUE ENGINE = InnoDB) */
+
+================ partitions (exact statistics) ================
++---------+-------------------+------------+---------+----------+
+| part    | less_than_to_days | TABLE_ROWS | data_mb | index_mb |
++---------+-------------------+------------+---------+----------+
+| p202408 | 739495            |         32 |       0 |        0 |
+| p202409 | 739525            |     759064 |      85 |      118 |
+| p202410 | 739556            |     802116 |      90 |      125 |
+| p202411 | 739586            |    1079772 |     121 |      168 |
+| p202412 | 739617            |    1119569 |     125 |      175 |
+| p202501 | 739648            |     931158 |     104 |      145 |
+| p202502 | 739676            |     869839 |      97 |      134 |
+| p202503 | 739707            |    1134478 |     127 |      176 |
+| p202504 | 739737            |    1009685 |     113 |      158 |
+| p202505 | 739768            |    1076515 |     121 |      167 |
+| p202506 | 739798            |    1072375 |     120 |      167 |
+| p202507 | 739829            |    1136499 |     127 |      176 |
+| p202508 | 739860            |    1197900 |     134 |      186 |
+| p202509 | 739890            |    1177349 |     132 |      183 |
+| p202510 | 739921            |    1256146 |     140 |      194 |
+| p202511 | 739951            |    1684768 |     188 |      262 |
+| p202512 | 739982            |    1639034 |     183 |      254 |
+| p202601 | 740013            |    1398269 |     156 |      217 |
+| p202602 | 740041            |    1293298 |     144 |      200 |
+| p202603 | 740072            |    1623802 |     181 |      252 |
+| p202604 | 740102            |    1439446 |     161 |      223 |
+| p202605 | 740133            |    1538859 |     172 |      238 |
+| p202606 | 740163            |    1502205 |     167 |      232 |
+| p202607 | 740194            |    1591064 |     178 |      247 |
+| p202608 | 740225            |    1635145 |     183 |      254 |
+| p202609 | 740255            |     644365 |      73 |      101 |
+| p202610 | 740286            |          0 |       0 |        0 |
+| p202611 | 740316            |          0 |       0 |        0 |
+| p202612 | 740347            |      23130 |       4 |        5 |
+| p202701 | 740378            |          0 |       0 |        0 |
+| p202702 | 740406            |          0 |       0 |        0 |
+| p202703 | 740437            |          0 |       0 |        0 |
+| pmax    | MAXVALUE          |          0 |       0 |        0 |
++---------+-------------------+------------+---------+----------+
+
+================ INTEGRITY SNAPSHOT (must be identical before and after) ================
++----------+-----------------+-------------------+-------------------+--------------+-------------------------+-------------------------+
+| n        | sum_id          | sum_crc_session   | sum_crc_type      | sum_product  | min_t                   | max_t                   |
++----------+-----------------+-------------------+-------------------+--------------+-------------------------+-------------------------+
+| 30823254 | 475041059011505 | 66189083753817492 | 72815435268758674 | 238829199180 | 2024-08-31 23:39:06.597 | 2026-12-19 00:51:34.000 |
++----------+-----------------+-------------------+-------------------+--------------+-------------------------+-------------------------+
++---------+---------+
+| ym      | n       |
++---------+---------+
+| 2024-08 |      32 |
+| 2024-09 |  761249 |
+| 2024-10 |  805806 |
+| 2024-11 | 1086146 |
+| 2024-12 | 1128282 |
+| 2025-01 |  935673 |
+| 2025-02 |  871803 |
+| 2025-03 | 1142839 |
+| 2025-04 | 1017495 |
+| 2025-05 | 1084396 |
+| 2025-06 | 1079304 |
+| 2025-07 | 1142460 |
+| 2025-08 | 1204948 |
+| 2025-09 | 1183842 |
+| 2025-10 | 1263403 |
+| 2025-11 | 1698737 |
+| 2025-12 | 1649450 |
+| 2026-01 | 1407366 |
+| 2026-02 | 1297185 |
+| 2026-03 | 1632530 |
+| 2026-04 | 1448681 |
+| 2026-05 | 1549320 |
+| 2026-06 | 1507856 |
+| 2026-07 | 1603502 |
+| 2026-08 | 1649342 |
+| 2026-09 |  648348 |
+| 2026-12 |   23259 |
++---------+---------+
++------------------+----------+
+| event_type       | n        |
++------------------+----------+
+| page_view        |  4333188 |
+| product_view     | 11438974 |
+| search           |  1176333 |
+| add_to_cart      |  4984700 |
+| remove_from_cart |   195849 |
+| checkout_started |  4494210 |
+| order_placed     |  4200000 |
++------------------+----------+
+
+================ E1 events_for_session ================
+SELECT id, event_type, product_id, occurred_at FROM events WHERE session_id = '41287b317406bd5309cbebf001e52578' ORDER BY occurred_at
+
+-- EXPLAIN (look at: partitions, type, key, rows)
++----+-------------+--------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+------+-------------------------------------+-------------------+---------+-------+------+----------+-----------------------+
+| id | select_type | table  | partitions                                                                                                                                                                                                                                                           | type | possible_keys                       | key               | key_len | ref   | rows | filtered | Extra                 |
++----+-------------+--------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+------+-------------------------------------+-------------------+---------+-------+------+----------+-----------------------+
+|  1 | SIMPLE      | events | p202408,p202409,p202410,p202411,p202412,p202501,p202502,p202503,p202504,p202505,p202506,p202507,p202508,p202509,p202510,p202511,p202512,p202601,p202602,p202603,p202604,p202605,p202606,p202607,p202608,p202609,p202610,p202611,p202612,p202701,p202702,p202703,pmax | ref  | ix_events_session,ix_events_product | ix_events_session | 128     | const |    5 |   100.00 | Using index condition |
++----+-------------+--------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+------+-------------------------------------+-------------------+---------+-------+------+----------+-----------------------+
+
+-- warm-up run (not counted)
+
+-- EXPLAIN ANALYZE run 1
+*************************** 1. row ***************************
+EXPLAIN: -> Index lookup on events using ix_events_session (session_id='41287b317406bd5309cbebf001e52578'), with index condition: (`events`.session_id = '41287b317406bd5309cbebf001e52578')  (cost=3.32 rows=5) (actual time=0.926..0.942 rows=5 loops=1)
+run 1 time_ms: 0.9420
+
+-- EXPLAIN ANALYZE run 2
+*************************** 1. row ***************************
+EXPLAIN: -> Index lookup on events using ix_events_session (session_id='41287b317406bd5309cbebf001e52578'), with index condition: (`events`.session_id = '41287b317406bd5309cbebf001e52578')  (cost=3.32 rows=5) (actual time=0.552..0.568 rows=5 loops=1)
+run 2 time_ms: 0.5680
+
+-- EXPLAIN ANALYZE run 3
+*************************** 1. row ***************************
+EXPLAIN: -> Index lookup on events using ix_events_session (session_id='41287b317406bd5309cbebf001e52578'), with index condition: (`events`.session_id = '41287b317406bd5309cbebf001e52578')  (cost=3.32 rows=5) (actual time=0.587..0.602 rows=5 loops=1)
+run 3 time_ms: 0.6020
+median_ms: 0.6020   (runs: 0.9420 0.5680 0.6020)
+
+================ E2 events_by_type_store ================
+SELECT event_type, COUNT(*) FROM events WHERE store_id = 1 AND occurred_at >= DATE_SUB('2026-09-13', INTERVAL 7 DAY) GROUP BY event_type
+
+-- EXPLAIN (look at: partitions, type, key, rows)
++----+-------------+--------+----------------------------------------------------------------------+-------+----------------------------------------+----------------------+---------+------+-------+----------+-------------------------------------------+
+| id | select_type | table  | partitions                                                           | type  | possible_keys                          | key                  | key_len | ref  | rows  | filtered | Extra                                     |
++----+-------------+--------+----------------------------------------------------------------------+-------+----------------------------------------+----------------------+---------+------+-------+----------+-------------------------------------------+
+|  1 | SIMPLE      | events | p202408,p202609,p202610,p202611,p202612,p202701,p202702,p202703,pmax | range | ix_events_store_time,ix_events_product | ix_events_store_time | 11      | NULL | 94428 |   100.00 | Using where; Using index; Using temporary |
++----+-------------+--------+----------------------------------------------------------------------+-------+----------------------------------------+----------------------+---------+------+-------+----------+-------------------------------------------+
+
+-- warm-up run (not counted)
+
+-- EXPLAIN ANALYZE run 1
+*************************** 1. row ***************************
+EXPLAIN: -> Table scan on <temporary>  (actual time=30.8..30.8 rows=7 loops=1)
+    -> Aggregate using temporary table  (actual time=30.8..30.8 rows=7 loops=1)
+        -> Filter: ((`events`.store_id = 1) and (`events`.occurred_at >= <cache>(('2026-09-13' - interval 7 day))))  (cost=18969 rows=94428) (actual time=0.11..12.3 rows=48240 loops=1)
+            -> Covering index range scan on events using ix_events_store_time over (store_id = 1 AND '2026-09-06 00:00:00.000' <= occurred_at)  (cost=18969 rows=94428) (actual time=0.107..8.74 rows=48240 loops=1)
+run 1 time_ms: 30.8000
+
+-- EXPLAIN ANALYZE run 2
+*************************** 1. row ***************************
+EXPLAIN: -> Table scan on <temporary>  (actual time=33.3..33.3 rows=7 loops=1)
+    -> Aggregate using temporary table  (actual time=33.3..33.3 rows=7 loops=1)
+        -> Filter: ((`events`.store_id = 1) and (`events`.occurred_at >= <cache>(('2026-09-13' - interval 7 day))))  (cost=18969 rows=94428) (actual time=2.36..14.4 rows=48240 loops=1)
+            -> Covering index range scan on events using ix_events_store_time over (store_id = 1 AND '2026-09-06 00:00:00.000' <= occurred_at)  (cost=18969 rows=94428) (actual time=2.36..11 rows=48240 loops=1)
+run 2 time_ms: 33.3000
+
+-- EXPLAIN ANALYZE run 3
+*************************** 1. row ***************************
+EXPLAIN: -> Table scan on <temporary>  (actual time=30.6..30.6 rows=7 loops=1)
+    -> Aggregate using temporary table  (actual time=30.6..30.6 rows=7 loops=1)
+        -> Filter: ((`events`.store_id = 1) and (`events`.occurred_at >= <cache>(('2026-09-13' - interval 7 day))))  (cost=18969 rows=94428) (actual time=0.0912..12.2 rows=48240 loops=1)
+            -> Covering index range scan on events using ix_events_store_time over (store_id = 1 AND '2026-09-06 00:00:00.000' <= occurred_at)  (cost=18969 rows=94428) (actual time=0.0886..8.79 rows=48240 loops=1)
+run 3 time_ms: 30.6000
+median_ms: 30.8000   (runs: 30.8000 33.3000 30.6000)
+
+================ E3 product_view_funnel ================
+SELECT COUNT(DISTINCT session_id) FROM events WHERE product_id = 1 AND event_type = 'product_view'
+
+-- EXPLAIN (look at: partitions, type, key, rows)
++----+-------------+--------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+------+-------------------------------------+-------------------+---------+-------------+--------+----------+--------------------------+
+| id | select_type | table  | partitions                                                                                                                                                                                                                                                           | type | possible_keys                       | key               | key_len | ref         | rows   | filtered | Extra                    |
++----+-------------+--------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+------+-------------------------------------+-------------------+---------+-------------+--------+----------+--------------------------+
+|  1 | SIMPLE      | events | p202408,p202409,p202410,p202411,p202412,p202501,p202502,p202503,p202504,p202505,p202506,p202507,p202508,p202509,p202510,p202511,p202512,p202601,p202602,p202603,p202604,p202605,p202606,p202607,p202608,p202609,p202610,p202611,p202612,p202701,p202702,p202703,pmax | ref  | ix_events_session,ix_events_product | ix_events_product | 10      | const,const | 112292 |   100.00 | Using where; Using index |
++----+-------------+--------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+------+-------------------------------------+-------------------+---------+-------------+--------+----------+--------------------------+
+
+-- warm-up run (not counted)
+
+-- EXPLAIN ANALYZE run 1
+*************************** 1. row ***************************
+EXPLAIN: -> Aggregate: count(distinct `events`.session_id)  (cost=107777 rows=1) (actual time=147..147 rows=1 loops=1)
+    -> Filter: (`events`.event_type = 'product_view')  (cost=96547 rows=112292) (actual time=1.57..24.4 rows=68749 loops=1)
+        -> Covering index lookup on events using ix_events_product (product_id=1, event_type='product_view')  (cost=96547 rows=112292) (actual time=1.57..14.9 rows=68749 loops=1)
+run 1 time_ms: 147.0000
+
+-- EXPLAIN ANALYZE run 2
+*************************** 1. row ***************************
+EXPLAIN: -> Aggregate: count(distinct `events`.session_id)  (cost=24069 rows=1) (actual time=219..219 rows=1 loops=1)
+    -> Filter: (`events`.event_type = 'product_view')  (cost=12840 rows=112292) (actual time=5.15..28.8 rows=68749 loops=1)
+        -> Covering index lookup on events using ix_events_product (product_id=1, event_type='product_view')  (cost=12840 rows=112292) (actual time=5.15..19 rows=68749 loops=1)
+run 2 time_ms: 219.0000
+
+-- EXPLAIN ANALYZE run 3
+*************************** 1. row ***************************
+EXPLAIN: -> Aggregate: count(distinct `events`.session_id)  (cost=24069 rows=1) (actual time=175..175 rows=1 loops=1)
+    -> Filter: (`events`.event_type = 'product_view')  (cost=12840 rows=112292) (actual time=1.95..23.9 rows=68749 loops=1)
+        -> Covering index lookup on events using ix_events_product (product_id=1, event_type='product_view')  (cost=12840 rows=112292) (actual time=1.95..14.7 rows=68749 loops=1)
+run 3 time_ms: 175.0000
+median_ms: 175.0000   (runs: 147.0000 219.0000 175.0000)
+
+================ E4 abandoned_checkouts ================
+SELECT COUNT(*) FROM events e WHERE e.store_id = 1 AND e.event_type = 'checkout_started' AND e.occurred_at >= DATE_SUB('2026-09-13', INTERVAL 7 DAY) AND NOT EXISTS (SELECT 1 FROM events x WHERE x.session_id = e.session_id AND x.event_type = 'order_placed')
+
+-- EXPLAIN (look at: partitions, type, key, rows)
++----+-------------+-------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------+----------------------+----------------------+---------+---------------------+-------+----------+-------------------------+
+| id | select_type | table | partitions                                                                                                                                                                                                                                                           | type  | possible_keys        | key                  | key_len | ref                 | rows  | filtered | Extra                   |
++----+-------------+-------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------+----------------------+----------------------+---------+---------------------+-------+----------+-------------------------+
+|  1 | SIMPLE      | e     | p202408,p202609,p202610,p202611,p202612,p202701,p202702,p202703,pmax                                                                                                                                                                                                 | range | ix_events_store_time | ix_events_store_time | 12      | NULL                | 94428 |    14.29 | Using index condition   |
+|  1 | SIMPLE      | x     | p202408,p202409,p202410,p202411,p202412,p202501,p202502,p202503,p202504,p202505,p202506,p202507,p202508,p202509,p202510,p202511,p202512,p202601,p202602,p202603,p202604,p202605,p202606,p202607,p202608,p202609,p202610,p202611,p202612,p202701,p202702,p202703,pmax | ref   | ix_events_session    | ix_events_session    | 128     | shopdb.e.session_id |     4 |   100.00 | Using where; Not exists |
++----+-------------+-------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------+----------------------+----------------------+---------+---------------------+-------+----------+-------------------------+
+
+-- warm-up run (not counted)
+
+-- EXPLAIN ANALYZE run 1
+*************************** 1. row ***************************
+EXPLAIN: -> Aggregate: count(0)  (cost=150985 rows=1) (actual time=687..687 rows=1 loops=1)
+    -> Nested loop antijoin  (cost=112302 rows=386822) (actual time=6.95..686 rows=404 loops=1)
+        -> Index range scan on e using ix_events_store_time over (store_id = 1 AND '2026-09-06 00:00:00.000' <= occurred_at AND 'checkout_started' <= event_type), with index condition: ((e.event_type = 'checkout_started') and (e.store_id = 1) and (e.occurred_at >= <cache>(('2026-09-13' - interval 7 day))))  (cost=42493 rows=94428) (actual time=5.1..20.4 rows=6657 loops=1)
+        -> Filter: (x.event_type = 'order_placed')  (cost=9.45 rows=4.1) (actual time=0.0999..0.0999 rows=0.939 loops=6657)
+            -> Index lookup on x using ix_events_session (session_id=e.session_id)  (cost=9.45 rows=4.1) (actual time=0.0985..0.0994 rows=4.92 loops=6657)
+run 1 time_ms: 687.0000
+
+-- EXPLAIN ANALYZE run 2
+*************************** 1. row ***************************
+EXPLAIN: -> Aggregate: count(0)  (cost=150985 rows=1) (actual time=715..715 rows=1 loops=1)
+    -> Nested loop antijoin  (cost=112302 rows=386822) (actual time=3.77..714 rows=404 loops=1)
+        -> Index range scan on e using ix_events_store_time over (store_id = 1 AND '2026-09-06 00:00:00.000' <= occurred_at AND 'checkout_started' <= event_type), with index condition: ((e.event_type = 'checkout_started') and (e.store_id = 1) and (e.occurred_at >= <cache>(('2026-09-13' - interval 7 day))))  (cost=42493 rows=94428) (actual time=2.06..17.4 rows=6657 loops=1)
+        -> Filter: (x.event_type = 'order_placed')  (cost=9.45 rows=4.1) (actual time=0.105..0.105 rows=0.939 loops=6657)
+            -> Index lookup on x using ix_events_session (session_id=e.session_id)  (cost=9.45 rows=4.1) (actual time=0.103..0.104 rows=4.92 loops=6657)
+run 2 time_ms: 715.0000
+
+-- EXPLAIN ANALYZE run 3
+*************************** 1. row ***************************
+EXPLAIN: -> Aggregate: count(0)  (cost=150985 rows=1) (actual time=664..664 rows=1 loops=1)
+    -> Nested loop antijoin  (cost=112302 rows=386822) (actual time=4.26..664 rows=404 loops=1)
+        -> Index range scan on e using ix_events_store_time over (store_id = 1 AND '2026-09-06 00:00:00.000' <= occurred_at AND 'checkout_started' <= event_type), with index condition: ((e.event_type = 'checkout_started') and (e.store_id = 1) and (e.occurred_at >= <cache>(('2026-09-13' - interval 7 day))))  (cost=42493 rows=94428) (actual time=2.5..17.4 rows=6657 loops=1)
+        -> Filter: (x.event_type = 'order_placed')  (cost=9.45 rows=4.1) (actual time=0.097..0.097 rows=0.939 loops=6657)
+            -> Index lookup on x using ix_events_session (session_id=e.session_id)  (cost=9.45 rows=4.1) (actual time=0.0957..0.0965 rows=4.92 loops=6657)
+run 3 time_ms: 664.0000
+median_ms: 687.0000   (runs: 687.0000 715.0000 664.0000)
+
+================ E5 daily_events_30d ================
+SELECT DATE(occurred_at) AS d, event_type, COUNT(*) AS n FROM events WHERE occurred_at >= DATE_SUB('2026-09-13', INTERVAL 30 DAY) AND occurred_at < '2026-09-13' GROUP BY d, event_type ORDER BY d, event_type
+
+-- EXPLAIN (look at: partitions, type, key, rows)
++----+-------------+--------+-------------------------+-------+----------------------------------------+----------------------+---------+------+---------+----------+-----------------------------------------------------------+
+| id | select_type | table  | partitions              | type  | possible_keys                          | key                  | key_len | ref  | rows    | filtered | Extra                                                     |
++----+-------------+--------+-------------------------+-------+----------------------------------------+----------------------+---------+------+---------+----------+-----------------------------------------------------------+
+|  1 | SIMPLE      | events | p202408,p202608,p202609 | index | ix_events_store_time,ix_events_product | ix_events_store_time | 12      | NULL | 2279542 |    11.11 | Using where; Using index; Using temporary; Using filesort |
++----+-------------+--------+-------------------------+-------+----------------------------------------+----------------------+---------+------+---------+----------+-----------------------------------------------------------+
+
+-- warm-up run (not counted)
+
+-- EXPLAIN ANALYZE run 1
+*************************** 1. row ***************************
+EXPLAIN: -> Sort: d, `events`.event_type  (actual time=1236..1236 rows=210 loops=1)
+    -> Table scan on <temporary>  (actual time=1236..1236 rows=210 loops=1)
+        -> Aggregate using temporary table  (actual time=1236..1236 rows=210 loops=1)
+            -> Filter: ((`events`.occurred_at >= <cache>(('2026-09-13' - interval 30 day))) and (`events`.occurred_at < TIMESTAMP'2026-09-13 00:00:00'))  (cost=232041 rows=253232) (actual time=14.4..473 rows=1.62e+6 loops=1)
+                -> Covering index scan on events using ix_events_store_time  (cost=232041 rows=2.28e+6) (actual time=0.0316..318 rows=2.3e+6 loops=1)
+run 1 time_ms: 1236.0000
+
+-- EXPLAIN ANALYZE run 2
+*************************** 1. row ***************************
+EXPLAIN: -> Sort: d, `events`.event_type  (actual time=1225..1225 rows=210 loops=1)
+    -> Table scan on <temporary>  (actual time=1225..1225 rows=210 loops=1)
+        -> Aggregate using temporary table  (actual time=1225..1225 rows=210 loops=1)
+            -> Filter: ((`events`.occurred_at >= <cache>(('2026-09-13' - interval 30 day))) and (`events`.occurred_at < TIMESTAMP'2026-09-13 00:00:00'))  (cost=232041 rows=253232) (actual time=13.4..471 rows=1.62e+6 loops=1)
+                -> Covering index scan on events using ix_events_store_time  (cost=232041 rows=2.28e+6) (actual time=0.0251..317 rows=2.3e+6 loops=1)
+run 2 time_ms: 1225.0000
+
+-- EXPLAIN ANALYZE run 3
+*************************** 1. row ***************************
+EXPLAIN: -> Sort: d, `events`.event_type  (actual time=1210..1210 rows=210 loops=1)
+    -> Table scan on <temporary>  (actual time=1210..1210 rows=210 loops=1)
+        -> Aggregate using temporary table  (actual time=1210..1210 rows=210 loops=1)
+            -> Filter: ((`events`.occurred_at >= <cache>(('2026-09-13' - interval 30 day))) and (`events`.occurred_at < TIMESTAMP'2026-09-13 00:00:00'))  (cost=232041 rows=253232) (actual time=13.9..467 rows=1.62e+6 loops=1)
+                -> Covering index scan on events using ix_events_store_time  (cost=232041 rows=2.28e+6) (actual time=0.0256..315 rows=2.3e+6 loops=1)
+run 3 time_ms: 1210.0000
+median_ms: 1225.0000   (runs: 1236.0000 1225.0000 1210.0000)
+
+================ E6 month_event_counts ================
+SELECT event_type, COUNT(*) FROM events WHERE occurred_at >= '2026-03-01' AND occurred_at < '2026-04-01' GROUP BY event_type
+
+-- EXPLAIN (look at: partitions, type, key, rows)
++----+-------------+--------+-----------------+-------+----------------------------------------+----------------------+---------+------+---------+----------+-------------------------------------------+
+| id | select_type | table  | partitions      | type  | possible_keys                          | key                  | key_len | ref  | rows    | filtered | Extra                                     |
++----+-------------+--------+-----------------+-------+----------------------------------------+----------------------+---------+------+---------+----------+-------------------------------------------+
+|  1 | SIMPLE      | events | p202408,p202603 | index | ix_events_store_time,ix_events_product | ix_events_store_time | 12      | NULL | 1623834 |    11.11 | Using where; Using index; Using temporary |
++----+-------------+--------+-----------------+-------+----------------------------------------+----------------------+---------+------+---------+----------+-------------------------------------------+
+
+-- warm-up run (not counted)
+
+-- EXPLAIN ANALYZE run 1
+*************************** 1. row ***************************
+EXPLAIN: -> Table scan on <temporary>  (actual time=979..979 rows=7 loops=1)
+    -> Aggregate using temporary table  (actual time=979..979 rows=7 loops=1)
+        -> Filter: ((`events`.occurred_at >= TIMESTAMP'2026-03-01 00:00:00') and (`events`.occurred_at < TIMESTAMP'2026-04-01 00:00:00'))  (cost=165276 rows=180390) (actual time=0.089..352 rows=1.63e+6 loops=1)
+            -> Covering index scan on events using ix_events_store_time  (cost=165276 rows=1.62e+6) (actual time=0.0288..229 rows=1.63e+6 loops=1)
+run 1 time_ms: 979.0000
+
+-- EXPLAIN ANALYZE run 2
+*************************** 1. row ***************************
+EXPLAIN: -> Table scan on <temporary>  (actual time=979..979 rows=7 loops=1)
+    -> Aggregate using temporary table  (actual time=979..979 rows=7 loops=1)
+        -> Filter: ((`events`.occurred_at >= TIMESTAMP'2026-03-01 00:00:00') and (`events`.occurred_at < TIMESTAMP'2026-04-01 00:00:00'))  (cost=165276 rows=180390) (actual time=0.0904..354 rows=1.63e+6 loops=1)
+            -> Covering index scan on events using ix_events_store_time  (cost=165276 rows=1.62e+6) (actual time=0.0284..231 rows=1.63e+6 loops=1)
+run 2 time_ms: 979.0000
+
+-- EXPLAIN ANALYZE run 3
+*************************** 1. row ***************************
+EXPLAIN: -> Table scan on <temporary>  (actual time=969..969 rows=7 loops=1)
+    -> Aggregate using temporary table  (actual time=969..969 rows=7 loops=1)
+        -> Filter: ((`events`.occurred_at >= TIMESTAMP'2026-03-01 00:00:00') and (`events`.occurred_at < TIMESTAMP'2026-04-01 00:00:00'))  (cost=165276 rows=180390) (actual time=0.131..351 rows=1.63e+6 loops=1)
+            -> Covering index scan on events using ix_events_store_time  (cost=165276 rows=1.62e+6) (actual time=0.026..230 rows=1.63e+6 loops=1)
+run 3 time_ms: 969.0000
+median_ms: 979.0000   (runs: 979.0000 979.0000 969.0000)
+
+================ SUMMARY (after-rebuild; median of 3 runs after 1 warm-up; NA = no time or over the 120s limit) ================
+E1  events_for_session     median_ms=0.6020       runs_ms=0.9420 0.5680 0.6020
+E2  events_by_type_store   median_ms=30.8000      runs_ms=30.8000 33.3000 30.6000
+E3  product_view_funnel    median_ms=175.0000     runs_ms=147.0000 219.0000 175.0000
+E4  abandoned_checkouts    median_ms=687.0000     runs_ms=687.0000 715.0000 664.0000
+E5  daily_events_30d       median_ms=1225.0000    runs_ms=1236.0000 1225.0000 1210.0000
+E6  month_event_counts     median_ms=979.0000     runs_ms=979.0000 979.0000 969.0000
+
+evidence: docs/evidence/final/t06/after-rebuild-explain-20261219T125312Z.txt

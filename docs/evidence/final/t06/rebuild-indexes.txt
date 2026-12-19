@@ -1,0 +1,30 @@
+# command: ALTER TABLE shopdb.events FORCE, ALGORITHM=INPLACE, LOCK=NONE   (rebuild of the partitioned table and its indexes)
+# date: 2026-12-19T12:46:40Z
+# machine: 12th Gen Intel(R) Core(TM) i7-12700H, 20 logical CPUs, 11 GB RAM visible to WSL
+# mysql: 8.4.13, buffer_pool=6.3 GB
+# rows before: events=30823254
+# index sizes before the rebuild (MB)
++----------------------+---------+
+| index_name           | size_mb |
++----------------------+---------+
+| PRIMARY              |  2993.6 |
+| ix_events_product    |  3102.3 |
+| ix_events_session    |  3372.3 |
+| ix_events_store_time |   968.8 |
++----------------------+---------+
+# exit: 0, seconds: 329
++---------------+---------+----------+----------+
+| Table         | Op      | Msg_type | Msg_text |
++---------------+---------+----------+----------+
+| shopdb.events | analyze | status   | OK       |
++---------------+---------+----------+----------+
+# index sizes after the rebuild (MB)
++----------------------+---------+
+| index_name           | size_mb |
++----------------------+---------+
+| PRIMARY              |  3418.7 |
+| ix_events_product    |  2050.7 |
+| ix_events_session    |  1832.3 |
+| ix_events_store_time |   877.1 |
++----------------------+---------+
+# rows after: events=30823254
