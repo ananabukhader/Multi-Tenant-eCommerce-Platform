@@ -49,7 +49,7 @@ Recommended for the full dataset: 8 GB RAM, of which at least 6 GB for WSL (`%Us
 ```
 server/             Express API: src/core (shared), src/modules/<feature>
 client/             React SPA: src/core (shared UI), src/features/<feature>
-db/migrations/      souqly_app tables, indexes of the course schema (004), tenant shards (005, 006); next: 007 partitioning, 008 `order_search_by_city` index (not merged yet)
+db/migrations/      souqly_app tables, indexes of the course schema (004), tenant shards (005, 006, sharding bonus only), 007 partitioning of `events`; 008 `order_search_by_city` index (not merged yet)
 docs/               API_CONTRACT.md, schema.sql, RELEASE.md, evidence/final/<objective>/
 scripts/            perf, concurrency, sharding, speed, backup, ops (and replication when added)
 monitoring/         Kibana dashboard export, traffic generator, README
@@ -70,14 +70,16 @@ mysql -u db102 -p -e "SELECT COUNT(*) FROM shopdb.orders"        # 1,200,000 for
 ```bash
 mysql -u db102 -p < db/migrations/000_create_souqly_app.sql
 mysql -u db102 -p souqly_app < db/migrations/001_souqly_app_tables.sql
-mysql -u db102 -p souqly_app < db/migrations/002_checkout_idempotency.sql
+mysql -u db102 -p souqly_app < db/migrations/002_checkout_idempotency.sql     # required: checkout fails without 002 and 003
 mysql -u db102 -p souqly_app < db/migrations/003_checkout_cart_cleanup.sql
 mysql -u db102 -p < db/migrations/004_indexes.sql          # only AFTER the T01 baseline measurement, see T01/T02
+# 008 (order_search_by_city index, pending) goes here, before 007
+# 007 partitioning of events: see "T06" below (API idle, then ALTER TABLE events FORCE)
+# 005 and 006 are only for the sharding bonus; skip them if you do not run a second MySQL instance
 mysql -u db102 -p souqly_app < db/migrations/005_tenant_shards.sql
 mysql -u db102 -p souqly_app < db/migrations/006_shard_directory.sql
-# 007 (partitioning) and 008 (order_search_by_city index) are added by their owners; apply them in number order
 ```
-Apply only the missing ones. Migration 003 is not repeatable. `004_indexes_down.sql` removes the six indexes of 004.
+Apply only the missing ones. Migrations 002 and 003 are required for checkout; 005 and 006 are only for the sharding bonus. Migration 003 is not repeatable. `004_indexes_down.sql` removes the six indexes of 004.
 Passing `-p` makes MySQL ask for the password; never put it in a file.
 
 ### 3. Redis, Elasticsearch, Kibana
@@ -146,9 +148,24 @@ Expected: 50 workers for 60 s of checkouts and cancellations; SQL checks for sto
 retried (error 1213). Results: `docs/evidence/final/t05/`. *To be completed by the owner of T04/T05 (script names:
 `scripts/concurrency/`).*
 
-### T06: partitioning
-*Pending.* Planned: `db/migrations/007_*.sql` (partitioning of the big table) with its `_down` file and an EXPLAIN comparison saved in
-`docs/evidence/final/t06/`. Migration numbers 005 and 006 are taken by sharding, 008 is the `order_search_by_city` index.
+### T06: partitioning of `events` (migration 007)
+Order: after 004 and after 008 (the `order_search_by_city` index; if 008 is not merged yet, after 004 only). Run it with the API idle: the table is rebuilt and writes are blocked (reads still work).
+```bash
+mysql -u db102 -p < db/migrations/007_partition_events.sql                           # 33 monthly partitions, 447 s on the demo machine
+mysql -u db102 -p -e "ALTER TABLE shopdb.events FORCE, ALGORITHM=INPLACE, LOCK=NONE"  # rebuilds the indexes compactly, 329 s
+mysql -u db102 -p < db/migrations/007_partition_events_down.sql                      # rollback
+MYSQL_PWD='<password>' scripts/partitioning/events-benchmark.sh <label>              # before | after | after-rebuild
+MYSQL_PWD='<password>' scripts/partitioning/drop-vs-delete.sh                        # DELETE against DROP PARTITION
+```
+Key numbers (full dataset, `events` = 30.8M rows; details and all queries in [t06/README.md](docs/evidence/final/t06/README.md)):
+
+| Result | Number | Evidence |
+|---|---|---|
+| 30-day report (events per day) | 5,308 ms -> 1,225 ms, reads 3 of 33 partitions | [before](docs/evidence/final/t06/before-explain-20261219T122023Z.txt), [after rebuild](docs/evidence/final/t06/after-rebuild-explain-20261219T125312Z.txt) |
+| One month by type | 5,209 ms -> 979 ms | same two files |
+| Remove one month (1,407,366 rows) | `DROP PARTITION` 1.03 s against `DELETE` 28.4 s | [drop-vs-delete](docs/evidence/final/t06/drop-vs-delete-20261219T124154Z.txt) |
+| Integrity | snapshot before and after identical (row count 30,823,254, checksums, counts per month and type) | [before](docs/evidence/final/t06/before-explain-20261219T122023Z.txt), [after rebuild](docs/evidence/final/t06/after-rebuild-explain-20261219T125312Z.txt) |
+| Trade-off | abandoned checkouts 91 ms -> 687 ms: a lookup by `session_id` cannot be pruned and probes all 33 partitions | [after](docs/evidence/final/t06/after-explain-20261219T123607Z.txt) |
 
 ### Index `order_search_by_city` (migration 008)
 *Pending.* `db/migrations/008_*.sql` (with its `_down` file); measure the query before and after with `scripts/perf/run-full.sh` and save it under `docs/evidence/final/t02/` or a new folder.
@@ -212,7 +229,6 @@ Machine: demo laptop (Intel i7-12700H, 11 GB RAM given to WSL), MySQL 8.4.13, bu
 | Item | Script / file | Evidence folder |
 |---|---|---|
 | T05 on the full dataset | `cd server && T05_LOCAL_TEST=1 node ../scripts/concurrency/workers.mjs 50 60` | `docs/evidence/final/t05/` |
-| T06 partitioning | `db/migrations/007_*.sql` (+ `_down`) | `docs/evidence/final/t06/` |
 | Index `order_search_by_city` | `db/migrations/008_*.sql` (+ `_down`) | `docs/evidence/final/t02/` (or a new folder) |
 | T08 replication | `scripts/replication/` | `docs/evidence/final/t08/` |
 | Sharding at full size | `cd server && SHARD1_MYSQL_PASSWORD='<password>' node ../scripts/sharding/move-tenant.mjs <tenant>` | `docs/evidence/final/sharding/` |
