@@ -1,0 +1,52 @@
+# Failover drill: source :3306 stopped, replica :3307 promoted
+date_utc:        2026-12-19 18:47:20
+date_local:      2026-12-19 20:47:20 +0200
+command:         MYSQL_USER=root MYSQL_PWD=*** MYSQL_HOST=127.0.0.1 MYSQL_DB=shopdb scripts/replication/failover.sh drill
+database:        shopdb on 127.0.0.1:3306
+cpu:             Intel(R) Core(TM) i7-10850H CPU @ 2.70GHz, 12 logical CPUs
+ram_given_to_wsl: 7743 MB total, 4018 MB available
+os:              Linux 6.6.87.2-microsoft-standard-WSL2
+mysql_version:   8.4.11
+buffer_pool_mb:  1152
+flush_log_at_trx_commit: 2   isolation: REPEATABLE-READ
+server_uptime_s: 52
+row_counts (exact COUNT(*)):
+  tenants      180
+  stores       200
+  products     12021
+  customers    299996
+  orders       1200001
+  order_items  2879955
+  payments     1195060
+  events       8799999
+  (counting took 4 s)
+
+## 1. before: replica must be healthy and caught up
+source gtid_executed:  3a1dcfe2-bfc4-11f1-8f4a-00155d8558e4:1-925
+replica gtid_executed: 3a1dcfe2-bfc4-11f1-8f4a-00155d8558e4:1-925
+shopdb.orders on the source: 1200001
+## 2. the outage: stop the source
+source stopped (service stop took 9983 ms)
+source on :3306 no longer answers
+## 3. promote the replica (this is the failover; timer starts when the source is down)
+FAILOVER TIME (source down -> new primary accepts a write): 254 ms
+## 4. checks on the new primary (port 3307)
++------+-----------+-----------------+-----------+
+| port | read_only | super_read_only | gtid_mode |
++------+-----------+-----------------+-----------+
+| 3307 |         0 |               0 | ON        |
++------+-----------+-----------------+-----------+
+transactions of the old source missing on the new primary (GTID_SUBTRACT, empty = none lost):
+[]
+shopdb.orders on the new primary: 1200001   (before: 1200001)
++----+-----------------------------------------+----------------------------+
+| id | note                                    | at                         |
++----+-----------------------------------------+----------------------------+
+|  5 | after failover (new primary)            | 2026-12-19 20:47:35.561593 |
+|  4 | before failover (source)                | 2026-12-19 20:47:24.904886 |
+|  3 | before failover (written on the source) | 2026-12-19 20:45:39.421263 |
++----+-----------------------------------------+----------------------------+
+## SUMMARY
+failover time: 254 ms; orders before/after: 1200001 / 1200001; lost transactions: see the GTID_SUBTRACT line above
+to run the application against it: DB port 3307 (see the T08 summary). To go back: scripts/replication/failover.sh restore
+evidence: /home/nour/Multi-Tenant-eCommerce-Platform/docs/evidence/final/t08/lab-failover-20261219T184720Z.txt

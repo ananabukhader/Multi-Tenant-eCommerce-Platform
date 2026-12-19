@@ -1,0 +1,25 @@
+# Application check: checkout through the API (http://localhost:4000), database read on :3307
+date_utc:        2026-12-19 18:49:10
+date_local:      2026-12-19 20:49:10 +0200
+command:         MYSQL_USER=root MYSQL_PWD=*** MYSQL_HOST=127.0.0.1 MYSQL_DB=shopdb BASE=http://localhost:4000 DBPORT=3307 scripts/replication/app-check.sh api-on-old-primary
+database:        shopdb on 127.0.0.1:3306
+cpu:             Intel(R) Core(TM) i7-10850H CPU @ 2.70GHz, 12 logical CPUs
+ram_given_to_wsl: 7743 MB total, 4780 MB available
+os:              Linux 6.6.87.2-microsoft-standard-WSL2
+ERROR 2003 (HY000): Can't connect to MySQL server on '127.0.0.1:3306' (111)
+row_counts (estimate from information_schema.tables):
+ERROR 2003 (HY000): Can't connect to MySQL server on '127.0.0.1:3306' (111)
+
+test data: product 1 (store 1), customer account 182
+## health
+{"data":{"mysql":"down","redis":"up","elasticsearch":"down","status":"degraded"}}
+HTTP 200
+## before: max order id 1200001, stock of product 1: 433
+## add to cart
+{"error":{"code":"INTERNAL","message":"Something went wrong"}}
+HTTP 500
+## checkout
+{"error":{"code":"INTERNAL","message":"Something went wrong"}}
+HTTP 500
+## after: max order id 1200001, stock of product 1: 433
+evidence: /home/nour/Multi-Tenant-eCommerce-Platform/docs/evidence/final/t08/api-on-old-primary-app-20261219T184910Z.txt
