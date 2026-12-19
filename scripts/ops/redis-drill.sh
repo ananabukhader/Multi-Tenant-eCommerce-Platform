@@ -1,31 +1,39 @@
 #!/usr/bin/env bash
-# Usage: sudo scripts/ops/redis-drill.sh        (inside WSL, with the API, collector, Elasticsearch, Kibana and the alert rules running)
+# Usage: scripts/ops/redis-drill.sh        (as a normal user, inside WSL; the API, collector, Elasticsearch, Kibana and the alert rules run)
 #   Alert drill: stop Redis -> the "Souqly Redis down" rule fires -> start Redis -> the rule recovers.
-#   Polls the alerts index every 5 s and prints the time of each step, so the timings can be quoted.
-#   Settings: ELASTIC_URL (http://localhost:9200), REDIS_STOP / REDIS_START (default: systemctl stop|start redis-server),
-#   TIMEOUT_S (300 per phase), DOWN_FOR_S (minimum seconds Redis stays down, 150).
+#   The real alert latency is the @timestamp of the alert document in souqly-alerts minus the time of the stop (and of the
+#   recovered document minus the time of the start); the 5 s polling only decides when the script moves on.
+#   Settings: ELASTIC_URL (http://localhost:9200), API_URL (http://localhost:4000),
+#   REDIS_STOP / REDIS_START (default: sudo systemctl stop|start redis-server), TIMEOUT_S (300 per phase),
+#   DOWN_FOR_S (minimum seconds Redis stays down, 60).
 #   Evidence: docs/evidence/final/t09/redis-drill-<UTC time>.txt
 set -euo pipefail
 ES="${ELASTIC_URL:-http://localhost:9200}"
-STOP="${REDIS_STOP:-systemctl stop redis-server}"
-START="${REDIS_START:-systemctl start redis-server}"
+API="${API_URL:-http://localhost:4000}"
+STOP="${REDIS_STOP:-sudo systemctl stop redis-server}"
+START="${REDIS_START:-sudo systemctl start redis-server}"
 TIMEOUT_S="${TIMEOUT_S:-300}"
-DOWN_FOR_S="${DOWN_FOR_S:-150}"
+DOWN_FOR_S="${DOWN_FOR_S:-60}"
 RULE="souqly-redis-down"
-EV="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/docs/evidence/final/t09/redis-drill-$(date -u +%Y%m%dT%H%M%SZ).txt"
-mkdir -p "$(dirname "$EV")"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+EV_REL="docs/evidence/final/t09/redis-drill-$(date -u +%Y%m%dT%H%M%SZ).txt"
+mkdir -p "$ROOT/$(dirname "$EV_REL")"
 
-alerts_count() { # status
-  curl -s "$ES/souqly-alerts/_count" -H 'content-type: application/json' \
-    -d "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"rule_id\":\"$RULE\"}},{\"term\":{\"status\":\"$1\"}},{\"range\":{\"@timestamp\":{\"gte\":\"$T0_ISO\"}}}]}}}" | sed -n 's/.*"count":\([0-9]*\).*/\1/p'
+first_doc_after() { # status, ISO time -> @timestamp of the oldest document with that status after the time (empty if none)
+  curl -s "$ES/souqly-alerts/_search?size=1&sort=@timestamp:asc" -H 'content-type: application/json' \
+    -d "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"rule_id\":\"$RULE\"}},{\"term\":{\"status\":\"$1\"}},{\"range\":{\"@timestamp\":{\"gte\":\"$2\"}}}]}}}" |
+    sed -n 's/.*"_source":{"@timestamp":"\([^"]*\)".*/\1/p'
 }
-wait_for() { # status
+wait_for() { # status, ISO time
   local t0=$SECONDS
-  while [ "$(alerts_count "$1" || echo 0)" -lt 1 ]; do
+  while [ -z "$(first_doc_after "$1" "$2")" ]; do
     [ $((SECONDS - t0)) -lt "$TIMEOUT_S" ] || { echo "TIMEOUT waiting for status '$1'"; return 1; }
     sleep 5
   done
 }
+secs_between() { awk -v a="$(date -d "$1" +%s.%N)" -v b="$(date -d "$2" +%s.%N)" 'BEGIN { printf "%.1f", b - a }'; }
+now_iso() { date -u +%Y-%m-%dT%H:%M:%S.%3NZ; }
+
 main() {
   echo "# Redis alert drill"
   echo "date_utc:        $(date -u '+%Y-%m-%d %H:%M:%S')"
@@ -35,26 +43,28 @@ main() {
   echo "elasticsearch:   $(curl -s "$ES" | sed -n 's/.*"number" *: *"\([^"]*\)".*/\1/p')"
   echo "rule:            $RULE (checked every minute, window 2 minutes)"
   echo
-  T0_ISO="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; T0=$SECONDS
-  echo "[+0s]   $(date -u +%T) stopping Redis: $STOP"
+  local t0=$SECONDS t_stop t_start
+  t_stop="$(now_iso)"
+  echo "[+0s]   $t_stop stopping Redis: $STOP"
   eval "$STOP"
-  echo "[+$((SECONDS - T0))s]   $(date -u +%T) Redis stopped; API health now: $(curl -s -m 5 http://localhost:4000/api/health || echo unreachable)"
+  echo "[+$((SECONDS - t0))s]   $(now_iso) Redis stopped; API health now ($(curl -s -m 5 -o /dev/null -w '%{time_total}' "$API/api/health") s): $(curl -s -m 5 "$API/api/health" || echo unreachable)"
   sleep "$DOWN_FOR_S"
-  wait_for firing
-  FIRED=$((SECONDS - T0))
-  echo "[+${FIRED}s]   $(date -u +%T) ALERT FIRING (souqly-alerts has a 'firing' document for $RULE)"
-  curl -s "$ES/souqly-alerts/_search?size=1&sort=@timestamp:desc" -H 'content-type: application/json' -d "{\"query\":{\"term\":{\"rule_id\":\"$RULE\"}}}" | head -c 600; echo
-  T1=$SECONDS
-  echo "[+$((SECONDS - T0))s]   $(date -u +%T) starting Redis: $START"
+  wait_for firing "$t_stop"
+  local fired; fired="$(first_doc_after firing "$t_stop")"
+  echo "[+$((SECONDS - t0))s]   $(now_iso) ALERT FIRING: document @timestamp $fired"
+  t_start="$(now_iso)"
+  echo "[+$((SECONDS - t0))s]   $t_start starting Redis: $START"
   eval "$START"
   sleep 5
-  echo "[+$((SECONDS - T0))s]   $(date -u +%T) Redis started; API health now: $(curl -s -m 5 http://localhost:4000/api/health || echo unreachable)"
-  wait_for recovered
-  REC=$((SECONDS - T0))
-  echo "[+${REC}s]   $(date -u +%T) ALERT RECOVERED"
+  echo "[+$((SECONDS - t0))s]   $(now_iso) Redis started; API health now: $(curl -s -m 5 "$API/api/health" || echo unreachable)"
+  wait_for recovered "$t_start"
+  local rec; rec="$(first_doc_after recovered "$t_start")"
+  echo "[+$((SECONDS - t0))s]   $(now_iso) ALERT RECOVERED: document @timestamp $rec"
   echo
-  echo "Redis stopped -> alert firing:       $FIRED s"
-  echo "Redis started -> alert recovered:    $((REC - (T1 - T0))) s"
-  echo "evidence: $EV"
+  echo "Redis stopped at        $t_stop"
+  echo "alert firing document   $fired   -> $(secs_between "$t_stop" "$fired") s after the stop"
+  echo "Redis started at        $t_start"
+  echo "alert recovered document $rec  -> $(secs_between "$t_start" "$rec") s after the start"
+  echo "evidence: $EV_REL"
 }
-main 2>&1 | tee "$EV"
+main 2>&1 | tee "$ROOT/$EV_REL"

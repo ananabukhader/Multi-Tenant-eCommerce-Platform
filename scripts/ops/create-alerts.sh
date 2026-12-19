@@ -16,17 +16,24 @@ set -euo pipefail
 KIBANA_URL="${KIBANA_URL:-http://localhost:5601}"
 ELASTIC_URL="${ELASTIC_URL:-http://localhost:9200}"
 H=(-H "kbn-xsrf: true" -H "content-type: application/json")
-api() { curl -sS -o /tmp/ca.out -w '%{http_code}' "${H[@]}" "$@"; }
+api() { curl -sS -o "$OUT" -w '%{http_code}' "${H[@]}" "$@"; }
+OUT="$(mktemp)"; trap 'rm -f "$OUT"' EXIT
+# Kibana 8 wants UUIDs as connector and rule ids: derive a stable one from a readable slug (md5, version 4, variant 8)
+uuid_of() {
+  local h; h="$(printf '%s' "$1" | md5sum | cut -c1-32)"
+  printf '%s-%s-4%s-8%s-%s' "${h:0:8}" "${h:8:4}" "${h:13:3}" "${h:17:3}" "${h:20:12}"
+}
+SERVER_LOG_ID="$(uuid_of souqly-server-log)"; ALERTS_INDEX_ID="$(uuid_of souqly-alerts-index)"
 
 # the alerts index must exist (empty) so the dashboard data view finds it
 curl -sS -X PUT "$ELASTIC_URL/souqly-alerts" -H "content-type: application/json" -d '{}' >/dev/null 2>&1 || true
 
 echo "connectors"
-for id in souqly-server-log souqly-alerts-index; do api -X DELETE "$KIBANA_URL/api/actions/connector/$id" >/dev/null || true; done
-code=$(api -X POST "$KIBANA_URL/api/actions/connector/souqly-server-log" -d '{"name":"Souqly server log","connector_type_id":".server-log"}')
-echo "  server log: HTTP $code"; [ "$code" = 200 ] || cat /tmp/ca.out
-code=$(api -X POST "$KIBANA_URL/api/actions/connector/souqly-alerts-index" -d '{"name":"Souqly alerts index","connector_type_id":".index","config":{"index":"souqly-alerts","refresh":true,"executionTimeField":"@timestamp"}}')
-echo "  alerts index: HTTP $code"; [ "$code" = 200 ] || cat /tmp/ca.out
+for id in "$SERVER_LOG_ID" "$ALERTS_INDEX_ID"; do api -X DELETE "$KIBANA_URL/api/actions/connector/$id" >/dev/null || true; done
+code=$(api -X POST "$KIBANA_URL/api/actions/connector/$SERVER_LOG_ID" -d '{"name":"Souqly server log","connector_type_id":".server-log"}')
+echo "  server log: HTTP $code"; [ "$code" = 200 ] || cat "$OUT"
+code=$(api -X POST "$KIBANA_URL/api/actions/connector/$ALERTS_INDEX_ID" -d '{"name":"Souqly alerts index","connector_type_id":".index","config":{"index":"souqly-alerts","refresh":true,"executionTimeField":"@timestamp"}}')
+echo "  alerts index: HTTP $code"; [ "$code" = 200 ] || cat "$OUT"
 
 # rule <id> <name> <index> <aggType> <aggField> <comparator> <threshold> <windowSize> <windowUnit>
 rule() {
@@ -35,25 +42,26 @@ rule() {
   local doc_active doc_rec
   doc_active="{\"@timestamp\":\"{{date}}\",\"rule_id\":\"$id\",\"rule_name\":\"$name\",\"status\":\"firing\",\"group\":\"{{alert.actionGroup}}\",\"value\":\"{{context.value}}\",\"message\":\"{{context.message}}\"}"
   doc_rec="{\"@timestamp\":\"{{date}}\",\"rule_id\":\"$id\",\"rule_name\":\"$name\",\"status\":\"recovered\",\"group\":\"{{alert.actionGroup}}\",\"message\":\"$name recovered\"}"
-  api -X DELETE "$KIBANA_URL/api/alerting/rule/$id" >/dev/null || true
+  local rid; rid="$(uuid_of "$id")"
+  api -X DELETE "$KIBANA_URL/api/alerting/rule/$rid" >/dev/null || true
   local body
   body=$(cat <<JSON
 {
-  "name": "$name", "rule_type_id": ".index-threshold", "consumer": "alerts", "enabled": true,
+  "name": "$name", "rule_type_id": ".index-threshold", "consumer": "alerts", "enabled": true, "notify_when": "onActionGroupChange",
   "schedule": {"interval": "1m"}, "tags": ["souqly"],
   "params": {"index": ["$index"], "timeField": "@timestamp", "aggType": "$agg", $aggfield "groupBy": "all",
              "timeWindowSize": $ws, "timeWindowUnit": "$wu", "thresholdComparator": "$cmp", "threshold": [$thr]},
   "actions": [
-    {"id": "souqly-server-log", "group": "threshold met", "params": {"level": "warn", "message": "ALERT $name: {{context.message}}"}},
-    {"id": "souqly-alerts-index", "group": "threshold met", "params": {"documents": [$(printf '%s' "$doc_active")]}},
-    {"id": "souqly-server-log", "group": "recovered", "params": {"level": "info", "message": "RECOVERED $name"}},
-    {"id": "souqly-alerts-index", "group": "recovered", "params": {"documents": [$(printf '%s' "$doc_rec")]}}
+    {"id": "$SERVER_LOG_ID", "group": "threshold met", "params": {"level": "warn", "message": "ALERT $name: {{context.message}}"}},
+    {"id": "$ALERTS_INDEX_ID", "group": "threshold met", "params": {"documents": [$(printf '%s' "$doc_active")]}},
+    {"id": "$SERVER_LOG_ID", "group": "recovered", "params": {"level": "info", "message": "RECOVERED $name"}},
+    {"id": "$ALERTS_INDEX_ID", "group": "recovered", "params": {"documents": [$(printf '%s' "$doc_rec")]}}
   ]
 }
 JSON
 )
-  local code; code=$(api -X POST "$KIBANA_URL/api/alerting/rule/$id" -d "$body")
-  echo "  $id: HTTP $code"; [ "$code" = 200 ] || cat /tmp/ca.out
+  local code; code=$(api -X POST "$KIBANA_URL/api/alerting/rule/$rid" -d "$body")
+  echo "  $id: HTTP $code"; [ "$code" = 200 ] || cat "$OUT"
 }
 
 echo "rules"

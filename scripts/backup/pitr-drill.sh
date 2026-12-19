@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Usage: [MYSQL_USER=<admin> MYSQL_PWD=<password>] scripts/backup/pitr-drill.sh
+# Usage: MYSQL_USER=<admin> MYSQL_PWD=<password> MYSQL_HOST=127.0.0.1 scripts/backup/pitr-drill.sh      (as a normal user; the backups go to ~/souqly-backups
+#   unless BACKUP_ROOT is set; sudo only if you run it as root with the socket login)
 #   Point-in-time recovery drill (see pitr-drill.md), every step timed. Needs GTID mode and the binary log on
 #   (scripts/backup/enable-binlog-gtid.sh). Steps: full backup -> normal activity (orders) -> deliberate mistake
 #   (UPDATE shopdb.products SET price = 0 WHERE store_id = 7) -> find the bad transaction with mysqlbinlog ->
@@ -138,8 +139,10 @@ main() {
     echo "cleanup: drill orders deleted"
   fi
   [ "${KEEP_SCRATCH:-0}" = "1" ] || { my -e "DROP DATABASE shopdb_pitr"; echo "cleanup: shopdb_pitr dropped"; }
-  echo "evidence: $EV"
+  echo "evidence: ${EV#$REPO_ROOT/}"
 }
 
-main 2>&1 | tee "$EV"
-exit "${PIPESTATUS[0]}"
+main 2>&1 | scrub | tee "$EV"
+rc="${PIPESTATUS[0]}"
+fix_owner "$EV"
+exit "$rc"
