@@ -1,6 +1,6 @@
 # T08 (bonus): read replica and failover
 
-Author: Nour (Group 09). Measured on the lab data (1.2M orders, 8.8M events) on one laptop: i7-10850H, 12 logical CPUs, 7.7 GB RAM given to WSL, MySQL 8.4.11, buffer pool 1152 MB. Source and replica run on the same machine and the same disk, so absolute numbers are pessimistic for lag and are not a production forecast.
+Measured on the lab data (1.2M orders, 8.8M events) on one laptop: i7-10850H, 12 logical CPUs, 7.7 GB RAM given to WSL, MySQL 8.4.11, buffer pool 1152 MB. Source and replica run on the same machine and the same disk, so absolute numbers are pessimistic for lag and are not a production forecast.
 
 ## Setup
 
