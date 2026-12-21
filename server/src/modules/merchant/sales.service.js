@@ -73,7 +73,7 @@ async function compute(tenantId, storeId, period, anchor) {
 const TTL_SECONDS = 300;
 
 export async function getSales(tenantId, storeId, period, anchor) {
-  const key = `sales:${storeId}:${period}:${anchor}`;
+  const key = `sales:${tenantId}:${storeId}:${period}:${anchor}`;
   try {
     const hit = await redis.get(key);
     if (hit) return { data: JSON.parse(hit), cached: true };
