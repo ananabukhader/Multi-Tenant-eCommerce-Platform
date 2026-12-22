@@ -851,7 +851,7 @@
                 }
               ]
             },
-            "description": "UC-14. Cached in Redis for 5 minutes (key sales:{storeId}:{period}:{anchor}). X-Cache shows HIT or MISS."
+            "description": "UC-14. Cached in Redis for 5 minutes (key sales:{tenantId}:{storeId}:{period}:{anchor}). X-Cache shows HIT or MISS."
           },
           "event": [
             {

@@ -79,7 +79,7 @@ The joined tables are fine because they have suitable indexes. The cost is the s
 
 ### 5.3 Mitigation without touching the schema: Redis cache
 
-Key `sales:{storeId}:{period}:{anchor}`, TTL 300 s. A hit costs about 4 ms instead of 0.6 to 1.1 s. If Redis is down, the service computes the result normally.
+Key `sales:{tenantId}:{storeId}:{period}:{anchor}`, TTL 300 s. A hit costs about 4 ms instead of 0.6 to 1.1 s. If Redis is down, the service computes the result normally.
 
 Trade-offs:
 - the first request for each key is still slow (the cache does not remove the cost, only repeats of it);
