@@ -228,8 +228,6 @@ Machine: demo laptop (Intel i7-12700H, 11 GB RAM given to WSL), MySQL 8.4.13, bu
 | Item | Script / file | Evidence folder |
 |---|---|---|
 | Sharding at full size | `cd server && SHARD1_MYSQL_PASSWORD='<password>' node ../scripts/sharding/move-tenant.mjs <tenant>` | `docs/evidence/final/sharding/` |
-| Merchant dashboard speed on the full dataset | merchant endpoints (Postman `nour.postman_collection.json`) | `docs/evidence/final/speed/` |
-| T07 and T09 on the demo laptop | `scripts/backup/pitr-drill.sh`, `scripts/ops/redis-drill.sh` | `docs/evidence/final/t07/`, `docs/evidence/final/t09/` |
 
 ## Release
 `docs/RELEASE.md`: migration order, health check after a deploy, rollback.

@@ -5,11 +5,11 @@ Verified on the lab laptop (Elasticsearch 8.15.3 in Docker, MySQL and Redis in W
 - the collector ran against the real Elasticsearch and wrote a sample (`souqly-health-2026.12.17`): API `/api/health` up for MySQL, Redis and Elasticsearch, MySQL threads connected, buffer pool hit ratio 99.87 %, disk free 240.5 GB, **age of the last backup 0.52 h** (read from the backup log of `scripts/backup`), request statistics (0 requests in that minute);
 - the dashboard export has 32 saved objects and 26 panels with no dangling references; the shell scripts pass `bash -n`.
 
-**Not verified live:** the Kibana import, the six alert rules firing and the Redis drill. Kibana did not become available within
-about 8 minutes on the lab laptop (6 GB RAM, 2.9 GB given to WSL: MySQL with a 1 GB buffer pool, Elasticsearch and Kibana do not fit
-together, and WSL and Docker stopped responding). These steps, and the timings of the drill, have to be done on the demo laptop (7.7 GB);
-`redis-drill.sh` writes its evidence file into this folder. The exact commands are in section 3. The deadlock counter
-needs the MySQL privilege `PROCESS` for the collector's account (it reported this and left the field out).
+**Verified on the demo laptop** (full data, Elasticsearch 8.15.3):
+- the alert rules were created with `create-alerts.sh`;
+- Redis drill ([output](redis-drill-20261219T141554Z.txt), [alert documents](redis-drill-20261219T141554Z-alert-documents.txt)): the "Redis down" alert was firing about 36 s after Redis was stopped and recovered about 138 s after it was started (rule checked every minute over a 2-minute window). These are the timestamps of the alert documents; the 144 s and 139 s printed by that run also count the script's own waiting.
+
+**Fixed after the drill:** during that run `/api/health` did not answer while Redis was down. It is now registered before the session middleware and every check has a 1.5 s timeout, so it answers in under 2 s with `redis: "down"` and status `degraded`.
 
 ## 1. What was built
 | Part | File | What it does |
@@ -45,7 +45,7 @@ npm start --prefix server &                                   # API with SHIP_LO
 node monitoring/traffic.mjs http://localhost:4000 120         # traffic for the panels
 curl -X POST "http://localhost:5601/api/saved_objects/_import?overwrite=true" -H "kbn-xsrf: true" --form file=@monitoring/kibana-dashboard.ndjson
 KIBANA_URL=http://localhost:5601 scripts/ops/create-alerts.sh
-sudo scripts/ops/redis-drill.sh                               # alert drill, writes docs/evidence/final/t09/redis-drill-*.txt
+scripts/ops/redis-drill.sh                                    # alert drill, writes docs/evidence/final/t09/redis-drill-*.txt
 ```
 Screenshots for the video: the dashboard with the tiles at 1; the Redis tile at 0 and the alerts table showing `firing`; the
 same table after the restart showing `recovered`; Kibana -> Stack Management -> Rules.
