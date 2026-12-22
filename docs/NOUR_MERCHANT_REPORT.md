@@ -149,7 +149,7 @@ Limits: these numbers are from the lab data on one laptop and vary from run to r
 
 ## Addendum 2: period=year on the full data
 
-Anan ran `scripts/perf/dashboard-timings.mjs` on the demo laptop (full data, 4.2 million orders, MySQL 8.4.13, buffer pool 6 GB, 20 logical CPUs; 10 runs per case, a different anchor per call so every call is a cache miss). Evidence: `docs/evidence/final/speed/dashboard.txt`.
+`scripts/perf/dashboard-timings.mjs` was run on the demo laptop (full data, 4.2 million orders, MySQL 8.4.13, buffer pool 6 GB, 20 logical CPUs; 10 runs per case, a different anchor per call so every call is a cache miss). Evidence: `docs/evidence/final/speed/dashboard.txt`.
 
 **First run:** one case was above the 2 s target: store 1, `period=year`, cache miss, p50 2,261 ms and p95 2,701 ms. Everything else was fast.
 
