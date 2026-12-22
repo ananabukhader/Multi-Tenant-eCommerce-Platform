@@ -143,6 +143,28 @@ Measured on the lab data (1.2M orders; GET /api/merchant/sales through the API, 
 | 1 | year | 1,321 / 1,393 ms | 2.1 ms |
 | 200 (small) | year | 4.6 / 6.3 ms | 2.1 ms |
 
-The year view of the largest store is the heaviest call. The top-products query was the cause: the first version joined `products` for every order line (about 180,000 lines for a year of store 1). Grouping by `product_id` alone and joining `products` only for the 5 winners cut that query from 1,886 ms to 1,215 ms (EXPLAIN ANALYZE) with identical results, and the year cache-miss p95 from 1,907 ms to 1,393 ms. No index was added. Forcing `ix_orders_store_time` gave a further 9% and was not used, because the query would fail if the index were missing; dropping the `tenant_id` filter on `orders` gave no gain, so it stays.
+The year view of the largest store is the heaviest call. The top-products query was the cause: the first version joined `products` for every order line (about 180,000 lines for a year of store 1). Grouping by `product_id` alone and joining `products` only for the 5 winners cut that query from 1,886 ms to 1,215 ms (EXPLAIN ANALYZE) with identical results, and the year cache-miss p95 from 1,907 ms to 1,393 ms. No index was added. Forcing `ix_orders_store_time` gave a further 9% and was not used, because the query would fail if the index were missing; on this lab data, dropping the `tenant_id` filter on `orders` gave no gain; on the full data it mattered, see the second addendum.
 
-Limits: these numbers are from the lab data on one laptop and vary from run to run. They have not been measured on the full data yet; the year view of a very large store is the call most likely to exceed 2 s there. If it does, the plan is to run the 12 months in parallel and cache finished months for longer.
+Limits: these numbers are from the lab data on one laptop and vary from run to run. They were measured on the full data afterwards, see the second addendum.
+
+## Addendum 2: period=year on the full data
+
+`scripts/perf/dashboard-timings.mjs` was run on the demo laptop (full data, 4.2 million orders, MySQL 8.4.13, buffer pool 6 GB, 20 logical CPUs; 10 runs per case, a different anchor per call so every call is a cache miss). Evidence: `docs/evidence/final/speed/dashboard.txt`.
+
+**First run:** one case was above the 2 s target: store 1, `period=year`, cache miss, p50 2,261 ms and p95 2,701 ms. Everything else was fast.
+
+**Cause** (read-only `EXPLAIN ANALYZE`, store 1, a window with 295,107 orders): with `orders.tenant_id = ?` in the WHERE clause the optimizer ignored `ix_orders_store_time`, because `tenant_id` is not in that index. It read all 504,134 orders of the store through `fk_orders_store` and took every row from the table: `statusTotals` 848 ms, `dailySeries` 801 ms, `topProducts` 2,442 ms. The three queries run in parallel, so the endpoint takes about as long as the slowest one. On the lab data (1.2M orders) the optimizer chose differently and the problem did not show.
+
+**Fix** (pull request 40): the three queries start from the store row (`FROM stores s JOIN orders o ON o.store_id = s.id WHERE s.id = ? AND s.tenant_id = ? ...`). The tenant check stays inside the statement and `store_id` is a constant for the optimizer, so `ix_orders_store_time` is read as a covering range scan. `EXPLAIN ANALYZE` on the full data: `statusTotals` 210 ms, `dailySeries` 225 ms, `topProducts` 1,347 ms. No schema change and no migration. Removing `tenant_id` from the SQL would have been similar (`topProducts` 1,466 ms) but was rejected to keep the tenant in every query. The same change put the tenant in the Redis key (`sales:{tenantId}:{storeId}:{period}:{anchor}`): the cache used to be read before the store was checked, so a forged tenant with another tenant's store id could be served from it (only possible with the `DEV_AUTH` header; real sessions always pair the two).
+
+**Result after the fix** (full data, cache miss):
+
+| Store | Period | Before p50 / p95 | After p50 / p95 |
+|---|---|---|---|
+| 1 | year | 2,261 / 2,701 ms | 1,467 / 1,586 ms |
+| 1 | month | 196 / 232 ms | 152 / 169 ms |
+| 200 | year | 7.7 / 9.1 ms | below 5 ms (p95 4.6 ms) |
+
+Every cache hit is 1.7 ms or less at p95, and every call is below 2,000 ms, cache miss included. On the lab data the year view of store 1 went from p50 1,321 ms and p95 1,393 ms to p50 508 ms and p95 778 ms with the same change.
+
+**What is left:** the largest remaining cost is the join with `order_items` (about 640,000 rows through `fk_items_order`, roughly one second). An index covering `order_items (order_id, product_id, quantity, line_total)` would remove most of it. It was not added: it costs extra writes on every checkout and the target is already met. The condition `oi.tenant_id = s.tenant_id` in `topProducts` costs about 70 ms (1,420 ms against 1,347 ms without it, one pair of runs) and was kept. The margin to the 2 s target is about 0.4 s at p95, so a busier machine could shrink it; the cache (300 s) keeps repeated views at a few milliseconds. The row counts in the evidence header are estimates (for example 4,347,740 orders against about 4,200,000 real).
